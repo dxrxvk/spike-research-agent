@@ -11,7 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
 MAX_TOKENS = 16000
-OLLAMA_CONTEXT = 32768  # Ollama's default window is too small to read a repo
+# Ollama's default window is too small to read a repo. Past this, Ollama silently drops the
+# oldest part of the prompt (system prompt first), so agents.py warns when a call gets close.
+OLLAMA_CONTEXT = 65536
 
 
 @cache

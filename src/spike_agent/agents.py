@@ -1,5 +1,6 @@
 """Shared helper for the tool-using nodes (map_repo, read_check, later red_team)."""
 
+import sys
 import time
 
 from langchain.agents import create_agent
@@ -8,7 +9,7 @@ from langchain.agents.structured_output import ProviderStrategy, ToolStrategy
 from langchain_core.messages import AIMessage
 from pydantic import BaseModel
 
-from .config import model_for, provider_for
+from .config import OLLAMA_CONTEXT, model_for, provider_for
 from .tools import make_tools
 
 
@@ -42,9 +43,21 @@ def run_read_agent[T: BaseModel](
         if result is None:
             raise ValueError(f"{node}: model did not return a valid {schema.__name__}")
     seconds = time.monotonic() - t0
+    if provider_for(node) == "ollama":
+        _warn_near_context(node, messages)
     tokens = sum(
         (m.usage_metadata or {}).get("total_tokens", 0)
         for m in messages
         if isinstance(m, AIMessage)
     )
     return result, tokens, seconds
+
+
+def _warn_near_context(node: str, messages: list) -> None:
+    """Ollama trims an over-long prompt without an error; make that visible."""
+    peak = max(((m.usage_metadata or {}).get("input_tokens", 0)
+                for m in messages if isinstance(m, AIMessage)), default=0)
+    if peak >= 0.9 * OLLAMA_CONTEXT:
+        print(f"warning: {node} prompt reached {peak} of {OLLAMA_CONTEXT} tokens; Ollama may have "
+              "dropped the start of the conversation. Raise OLLAMA_CONTEXT or lower max_tool_calls.",
+              file=sys.stderr)

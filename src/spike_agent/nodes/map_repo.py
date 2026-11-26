@@ -27,12 +27,12 @@ test command from the Makefile, README or CI config."""
 
 
 def drop_missing(repo_map: dict, repo_path: str) -> dict:
-    """Remove files the model listed but that do not exist, and say so in the notes."""
+    """Remove paths the model listed that do not exist, and say so in the notes."""
     root = Path(repo_path).resolve()
     kept, dropped = [], []
     for rel in repo_map["relevant_files"]:
         try:
-            exists = resolve(root, rel.split(":")[0]).is_file()
+            exists = resolve(root, rel.split(":")[0]).exists()
         except PathEscape:
             exists = False
         (kept if exists else dropped).append(rel)

@@ -105,10 +105,21 @@ def test_tools_read_and_grep(repo):
 
 
 def test_map_drops_paths_that_do_not_exist(repo):
-    m = drop_missing({"relevant_files": ["app/models.py", "app/models.py:2", "frontend/main.py",
+    m = drop_missing({"relevant_files": ["app/models.py", "app/models.py:2", "app/", "frontend/main.py",
                                          "../x", ".env"], "notes": "n"}, str(repo))
-    assert m["relevant_files"] == ["app/models.py", "app/models.py:2"]
+    assert m["relevant_files"] == ["app/models.py", "app/models.py:2", "app/"]
     assert "frontend/main.py" in m["notes"] and "../x" in m["notes"]
+
+
+def test_warns_when_ollama_prompt_nears_context(capsys):
+    from langchain_core.messages import AIMessage
+    from spike_agent.agents import _warn_near_context
+    from spike_agent.config import OLLAMA_CONTEXT
+    usage = lambda n: {"input_tokens": n, "output_tokens": 1, "total_tokens": n + 1}
+    _warn_near_context("read_check", [AIMessage("a", usage_metadata=usage(100))])
+    assert capsys.readouterr().err == ""
+    _warn_near_context("read_check", [AIMessage("a", usage_metadata=usage(OLLAMA_CONTEXT))])
+    assert "read_check prompt reached" in capsys.readouterr().err
 
 
 # graph wiring, no model calls ---------------------------------------------
