@@ -1,0 +1,33 @@
+[project]
+name = "spike-agent"
+version = "0.1.0"
+description = "Tests an idea against a codebase and returns a go, no-go or needs-first verdict"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "langchain>=1.5.2",
+    "langchain-anthropic>=1.7.13",
+    "langchain-ollama>=1.2.0",
+    "langgraph>=1.2.24",
+    "langgraph-checkpoint-sqlite>=3.1.3",
+    "langsmith>=0.16.2",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.4",
+]
+
+[project.scripts]
+spike = "spike_agent.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.26,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "langgraph-cli[inmem]>=0.4.44",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

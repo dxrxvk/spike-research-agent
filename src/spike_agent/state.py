@@ -1,0 +1,60 @@
+"""Run state. Claims, evidence and challenges are Pydantic models so merge, verdict and
+evals work on structured data, not free text."""
+
+import operator
+from typing import Annotated, Literal, TypedDict
+
+from pydantic import BaseModel, Field
+
+
+class Claim(BaseModel):
+    id: str
+    text: str = Field(description="A statement a file, diff or test result can settle")
+    source: str = Field(description="The hypothesis or RFC line it came from, quoted")
+    check: Literal["read", "spike"] = "read"
+    plan: str = Field("", description="What the worker will do to settle it")
+    critical: bool = Field(description="If this fails, the idea fails as stated")
+    approved: bool = False
+    status: Literal["pending", "done"] = "pending"
+
+
+class Evidence(BaseModel):
+    claim_id: str
+    result: Literal["holds", "fails", "unclear"]
+    proof: str = Field(description="file:line references, a diff, or test output")
+    tokens: int = 0
+    seconds: float = 0.0
+
+
+class Challenge(BaseModel):
+    claim_id: str
+    text: str
+    settleable: bool
+    proposed_check: str | None = None
+
+
+class Verdict(BaseModel):
+    call: Literal["go", "no-go", "needs-first"]
+    reasons: list[str]
+    gaps: list[str]
+    next_experiment: str
+
+
+class SpikeState(TypedDict, total=False):
+    hypothesis: str
+    repo_path: str
+    git_sha: str
+    repo_map: dict
+    claims: list[Claim]
+    evidence: Annotated[list[Evidence], operator.add]
+    challenges: list[Challenge]
+    round: int
+    verdict: Verdict | None
+
+
+class WorkerInput(TypedDict):
+    """Payload a Send carries to one read_check or spike worker."""
+
+    claim: Claim
+    repo_path: str
+    repo_map: dict

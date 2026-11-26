@@ -1,0 +1,143 @@
+from pathlib import Path
+
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
+
+from spike_agent import graph as G
+from spike_agent.nodes.approve import apply_decision
+from spike_agent.nodes.map_repo import drop_missing
+from spike_agent.nodes.merge import consolidate
+from spike_agent.nodes.verdict import make_call
+from spike_agent.state import Claim, Evidence
+from spike_agent.tools import PathEscape, make_tools, resolve
+
+
+def claim(i, critical=False, approved=True, **kw):
+    return Claim(id=f"c{i}", text="t", source="s", critical=critical, approved=approved, **kw)
+
+
+def ev(i, result):
+    return Evidence(claim_id=f"c{i}", result=result, proof="x.py:1")
+
+
+# make_call ---------------------------------------------------------------
+
+def test_all_hold_is_go():
+    assert make_call([claim(1), claim(2)], [ev(1, "holds"), ev(2, "holds")]) == "go"
+
+
+def test_critical_fail_is_no_go():
+    assert make_call([claim(1, critical=True), claim(2)], [ev(1, "fails"), ev(2, "holds")]) == "no-go"
+
+
+def test_noncritical_fail_is_needs_first():
+    assert make_call([claim(1), claim(2)], [ev(1, "fails"), ev(2, "holds")]) == "needs-first"
+
+
+def test_missing_evidence_counts_as_unclear():
+    assert make_call([claim(1), claim(2)], [ev(1, "holds")]) == "needs-first"
+
+
+def test_unapproved_claims_are_ignored():
+    assert make_call([claim(1), claim(2, critical=True, approved=False)], [ev(1, "holds")]) == "go"
+
+
+def test_conflicting_evidence_is_unclear():
+    assert consolidate([ev(1, "holds"), ev(1, "fails")]) == {"c1": "unclear"}
+    assert make_call([claim(1, critical=True)], [ev(1, "holds"), ev(1, "fails")]) == "needs-first"
+
+
+# approval ----------------------------------------------------------------
+
+def test_apply_decision():
+    cs = [claim(i, approved=False) for i in (1, 2, 3)]
+    out = apply_decision(cs, {"approve": ["c1"], "drop": ["c2"], "edit": {"c3": {"plan": "p"}}})
+    assert [(c.id, c.approved, c.plan) for c in out] == [("c1", True, ""), ("c3", False, "p")]
+
+
+def test_apply_decision_all():
+    assert all(c.approved for c in apply_decision([claim(1, approved=False)], {"approve": "all"}))
+
+
+# dispatch ----------------------------------------------------------------
+
+def test_dispatch_nothing_pending_goes_to_verdict():
+    assert G.dispatch({"claims": [claim(1, status="done")], "repo_path": "/r"}) == "verdict"
+    assert G.dispatch({"claims": [claim(1, approved=False)], "repo_path": "/r"}) == "verdict"
+
+
+def test_dispatch_sends_one_per_pending_claim():
+    sends = G.dispatch({"claims": [claim(1), claim(2), claim(3, status="done")], "repo_path": "/r"})
+    assert [(s.node, s.arg["claim"].id) for s in sends] == [("read_check", "c1"), ("read_check", "c2")]
+
+
+def test_safe_turns_errors_into_unclear_evidence():
+    def boom(payload):
+        raise RuntimeError("nope")
+    out = G.safe(boom)({"claim": claim(1)})
+    assert out["evidence"][0].result == "unclear" and "nope" in out["evidence"][0].proof
+
+
+# tools -------------------------------------------------------------------
+
+@pytest.fixture
+def repo(tmp_path: Path):
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "models.py").write_text("class Guest:\n    arrived = None\n")
+    (tmp_path / ".env").write_text("SECRET_KEY=hunter2\n")
+    return tmp_path
+
+
+def test_resolve_rejects_escape_and_secrets(repo):
+    for bad in ["../etc/passwd", "/etc/passwd", "app/../../x", ".env"]:
+        with pytest.raises(PathEscape):
+            resolve(repo.resolve(), bad)
+
+
+def test_tools_read_and_grep(repo):
+    list_dir, read_file, grep = make_tools(str(repo))
+    assert "app/" in list_dir.invoke({"path": "."})
+    assert "2:     arrived = None" in read_file.invoke({"path": "app/models.py"})
+    assert grep.invoke({"pattern": "arrived"}) == "app/models.py:2: arrived = None"
+    assert "hunter2" not in grep.invoke({"pattern": "SECRET"})
+    assert read_file.invoke({"path": "../x"}).startswith("error")
+
+
+def test_map_drops_paths_that_do_not_exist(repo):
+    m = drop_missing({"relevant_files": ["app/models.py", "app/models.py:2", "frontend/main.py",
+                                         "../x", ".env"], "notes": "n"}, str(repo))
+    assert m["relevant_files"] == ["app/models.py", "app/models.py:2"]
+    assert "frontend/main.py" in m["notes"] and "../x" in m["notes"]
+
+
+# graph wiring, no model calls ---------------------------------------------
+
+def test_graph_interrupts_fans_out_and_resumes(monkeypatch, repo):
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.email=a@b", "-c", "user.name=t",
+                    "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+
+    monkeypatch.setattr(G, "map_repo", lambda s: {"repo_map": {"stack": "test"}})
+    monkeypatch.setattr(G, "extract_claims", lambda s: {"claims": [
+        claim(1, critical=True, approved=False), claim(2, approved=False), claim(3, approved=False)]})
+    monkeypatch.setattr(G, "plan_checks", lambda s: {})
+    seen = []
+    def fake_read(p):
+        seen.append(p["claim"].id)
+        return {"evidence": [ev(int(p["claim"].id[1]), "holds")]}
+    monkeypatch.setattr(G, "read_check", fake_read)
+    monkeypatch.setattr(G, "verdict", lambda s: {"verdict": None, "repo_map": {"call": make_call(s["claims"], s["evidence"])}})
+
+    g = G.build(checkpointer=InMemorySaver())
+    cfg = {"configurable": {"thread_id": "t"}}
+    g.invoke({"hypothesis": "h", "repo_path": str(repo)}, cfg)
+    snap = g.get_state(cfg)
+    assert snap.next == ("approve_plan",) and not seen
+
+    g.invoke(Command(resume={"approve": ["c1", "c2"], "drop": ["c3"]}), cfg)
+    final = g.get_state(cfg).values
+    assert sorted(seen) == ["c1", "c2"]
+    assert [c.status for c in final["claims"]] == ["done", "done"]
+    assert final["repo_map"]["call"] == "go"
