@@ -1,4 +1,5 @@
 import json
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -8,14 +9,40 @@ from ..state import Evidence, WorkerInput
 
 
 class Finding(BaseModel):
-    result: Literal["holds", "fails", "unclear"]
+    # Field order matters: the model writes its evidence before it picks a label, so the
+    # label follows from the proof instead of the proof being argued after the fact.
     proof: str = Field(description="path:line references with a short quote of each line, and why they settle the claim")
+    conclusion: str = Field(description="One sentence: is the claim, exactly as worded, true, false, or not settled?")
+    claim_is: Literal["true", "false", "not settled"] = Field(
+        description="Must match the conclusion: true if the lines prove the claim as worded, false if they disprove it")
+
+
+RESULT = {"true": "holds", "false": "fails", "not settled": "unclear"}
+
+_SAYS_TRUE = re.compile(r"\bis true\b|\bclaim (holds|is confirmed|is correct)\b|\bconfirm(s|ed|ing)? the claim\b", re.I)
+_SAYS_FALSE = re.compile(r"\bis false\b|\bis not (true|supported)\b|\bdoes not hold\b|\bdisprove", re.I)
+
+
+def label(finding: Finding) -> tuple[str, str]:
+    """Map the model's label to a result, downgrading to unclear when its own words disagree."""
+    result = RESULT[finding.claim_is]
+    text = re.sub(r"[*_`]", "", finding.conclusion)  # models bold the key word: "is **true**"
+    bare = re.sub(r"[^a-z ]", "", text.lower()).strip()  # local models often answer "false."
+    says_true = bare == "true" or bool(_SAYS_TRUE.search(text))
+    says_false = bare == "false" or bool(_SAYS_FALSE.search(text))
+    contradicts = (result == "fails" and says_true and not says_false) or (
+        result == "holds" and says_false and not says_true)
+    if contradicts:
+        return "unclear", f"label contradicted the conclusion (said {finding.claim_is!r})"
+    return result, ""
 
 
 SYSTEM = """You settle one claim about a codebase by reading code. You cannot run anything.
-Answer "holds" or "fails" only when lines you read prove it, and cite every one as
-path:line exactly as read_file numbers it. Answer "unclear" when reading can't settle it,
-and say what would (a test run, a diff, a live service). Do not guess."""
+Judge the claim exactly as it is worded, not whether it is good news for anyone.
+Write the proof first: cite every line as path:line exactly as read_file numbers it.
+Then write a one-sentence conclusion, then the label that matches it:
+"true" if the lines prove the claim, "false" if they disprove it, "not settled" when
+reading can't decide it (say what would: a test run, a diff, a live service). Do not guess."""
 
 
 def read_check(payload: WorkerInput) -> dict:
@@ -25,5 +52,7 @@ def read_check(payload: WorkerInput) -> dict:
     finding, tokens, seconds = run_read_agent(
         "read_check", payload["repo_path"], SYSTEM, task, Finding, max_tool_calls=15
     )
-    return {"evidence": [Evidence(claim_id=claim.id, result=finding.result,
-                                  proof=finding.proof, tokens=tokens, seconds=seconds)]}
+    result, flag = label(finding)
+    proof = f"{finding.proof}\n\nConclusion: {finding.conclusion}" + (f" [{flag}]" if flag else "")
+    return {"evidence": [Evidence(claim_id=claim.id, result=result,
+                                  proof=proof, tokens=tokens, seconds=seconds)]}

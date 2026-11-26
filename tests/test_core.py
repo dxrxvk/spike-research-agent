@@ -8,6 +8,7 @@ from spike_agent import graph as G
 from spike_agent.nodes.approve import apply_decision
 from spike_agent.nodes.map_repo import drop_missing
 from spike_agent.nodes.merge import consolidate
+from spike_agent.nodes.read_check import Finding, label
 from spike_agent.nodes.verdict import make_call
 from spike_agent.state import Claim, Evidence
 from spike_agent.tools import PathEscape, make_tools, resolve
@@ -120,6 +121,26 @@ def test_warns_when_ollama_prompt_nears_context(capsys):
     assert capsys.readouterr().err == ""
     _warn_near_context("read_check", [AIMessage("a", usage_metadata=usage(OLLAMA_CONTEXT))])
     assert "read_check prompt reached" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("conclusion,claim_is,expected", [
+    ("The claim is true: load() takes no arguments.", "true", "holds"),
+    ("The claim is false: no such field exists.", "false", "fails"),
+    ("Reading cannot settle this without a test run.", "not settled", "unclear"),
+    # the Event_ticketing failure: proof says true, label says false
+    ("Therefore the claim is true.", "false", "unclear"),
+    ("Thus, confirming the claim.", "false", "unclear"),
+    ("The claim is false.", "true", "unclear"),
+    ("Therefore the claim is **true**.", "false", "unclear"),
+    # second Event_ticketing run: one-word conclusions that disagree with the label
+    ("false", "true", "unclear"),
+    ("False.", "true", "unclear"),
+    ("true", "false", "unclear"),
+    ("False", "false", "fails"),
+])
+def test_label_follows_conclusion_and_catches_contradictions(conclusion, claim_is, expected):
+    f = Finding(proof="x.py:1 ...", conclusion=conclusion, claim_is=claim_is)
+    assert label(f)[0] == expected
 
 
 # graph wiring, no model calls ---------------------------------------------
