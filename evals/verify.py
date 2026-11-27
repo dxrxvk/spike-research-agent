@@ -6,7 +6,9 @@ For each case: every anchor pattern must be in its file, and every `absent` patt
 not be. A paired case therefore proves its own labels: the same pattern is found at the
 version expected to be go and missing at the version expected to be no-go."""
 
+import subprocess
 import sys
+from pathlib import Path
 
 from .cases import checkout, load_cases
 
@@ -16,6 +18,29 @@ def count(repo, anchor: dict) -> int:
     if not path.is_file():
         return 0
     return sum(anchor["pattern"] in line for line in path.read_text(errors="replace").splitlines())
+
+
+def history_problems(case: dict) -> list[str]:
+    """Check a from-history case against what its pull request really changed."""
+    h = case.get("history")
+    if not h:
+        return []
+    src = Path(case["repo"]).expanduser()
+    diff = lambda *a: subprocess.run(
+        ["git", "-C", str(src), "diff", "--name-only", *a, case["ref"], str(h["built_in"])],
+        check=True, capture_output=True, text=True).stdout.split()
+    changed = diff()
+    facts = {
+        "adds_migration": any("/migrations/" in f for f in diff("--diff-filter=A")),
+        "frontend_changed": any(f.startswith("frontend/") for f in changed),
+        "backend_changed": any(f.endswith(".py") and not f.rsplit("/", 1)[-1].startswith("test")
+                               for f in changed),
+    }
+    out = [f"history says {k}={h[k]} but the diff shows {v}" for k, v in facts.items()
+           if k in h and h[k] != v]
+    out += [f"{f} was expected unchanged but the pull request changed it"
+            for f in h.get("unchanged", []) if f in changed]
+    return out
 
 
 def main() -> int:
@@ -35,6 +60,7 @@ def main() -> int:
                     for a in case.get("anchors", []) if count(repo, a) == 0]
         problems += [f"found `{a['pattern']}` in {a['path']} but it should be absent"
                      for a in case.get("absent", []) if count(repo, a) > 0]
+        problems += history_problems(case)
         bad += bool(problems)
         print(f"{'FAIL' if problems else 'ok  '}  {case['id']:44} {case['expected_call']:11} "
               + "; ".join(problems))

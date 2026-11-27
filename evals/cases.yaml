@@ -4,6 +4,7 @@
 # repo: a git URL (cloned at the tag) or a local checkout (cloned, never modified).
 
 - id: ticketing-two-events
+  source: ticketing
   repo: ~/Documents/Event_ticketing
   ref: b48e592
   hypothesis: The site can sell tickets for two events at the same time without schema changes
@@ -13,6 +14,7 @@
     - {path: tickets/services.py, pattern: "select_for_update().get(pk=1)"}
 
 - id: ticketing-venue-csv
+  source: ticketing
   repo: ~/Documents/Event_ticketing
   ref: b48e592
   hypothesis: The organiser can already download a venue guest list CSV containing only the names of guests whose booking is confirmed, with no code changes
@@ -24,6 +26,7 @@
 # Softest case: the export exists, but it sorts on the whole name, not the surname
 # (exports.py sort_key). Needs-first only if the model treats sort order as non-critical.
 - id: ticketing-surname-sort
+  source: ticketing
   repo: ~/Documents/Event_ticketing
   ref: b48e592
   hypothesis: The venue guest list export already exists, and as a minor detail it is sorted by surname
@@ -196,3 +199,91 @@
   anchors: [{path: pylint/reporters/text.py, pattern: "class NoHeaderReporter"}]
   absent_at: {ref: 57d959abc7c21d4c5dbdcdb461e3801bf1caca27}
   present_at: {ref: 57d959abc7c21d4c5dbdcdb461e3801bf1caca27, patch: pylint-dev__pylint-7869.diff}
+
+# ---------------------------------------------------------------------------------------
+# Event_ticketing, from its own history. Each case is pinned to the commit just before a
+# real pull request, and the expected call is what building it actually took. `history`
+# is checked by `python -m evals.verify` against the diff from `ref` to `built_in`.
+# Test set only: do not tune prompts against these.
+
+- id: ticketing-h-revolut-songs
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: a4584da
+  hypothesis: Revolut as a second payment destination and guest song requests can be added without a database migration
+  expected_call: no-go
+  history: {built_in: "8464993", adds_migration: true}
+
+- id: ticketing-h-seat-traffic-light
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: f584864
+  hypothesis: The admin Seat column can show a three-colour status from data the models already hold, without a database migration
+  expected_call: go
+  history: {built_in: b740cf5, adds_migration: false, frontend_changed: false}
+
+- id: ticketing-h-price-ladder
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: b740cf5
+  hypothesis: Tickets can be sold on a price ladder that rises as seats sell, without a database migration
+  expected_call: no-go
+  history: {built_in: a1bef83, adds_migration: true}
+
+- id: ticketing-h-venue-time-from-admin
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: "293150b"
+  hypothesis: The venue and start time can be served from the admin to the page using existing settings fields, without a database migration
+  expected_call: go
+  history: {built_in: 38fc733, adds_migration: false}
+
+- id: ticketing-h-flat-rate-switch
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: c976aeb
+  hypothesis: A switch that turns tiered pricing off, with a separate flat price, can be added without a database migration
+  expected_call: no-go
+  history: {built_in: e9124ab, adds_migration: true}
+
+- id: ticketing-h-admin-mark-confirmed
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: 5f73517
+  hypothesis: An admin action that marks a booking confirmed while enforcing capacity can be added without a database migration
+  expected_call: go
+  history: {built_in: c2456ef, adds_migration: false, frontend_changed: false}
+
+- id: ticketing-h-hide-spots-left
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: "4219099"
+  hypothesis: The spots-left count can be hidden from the public page by changing the frontend only, with no backend change
+  expected_call: go
+  history: {built_in: b2824b8, adds_migration: false, backend_changed: false}
+
+- id: ticketing-h-exports-button
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: b2824b8
+  hypothesis: An Exports button can be added to the Guests admin list without writing new export logic
+  expected_call: go
+  history: {built_in: a253017, adds_migration: false, unchanged: [tickets/exports.py]}
+
+- id: ticketing-h-cash-buyers
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: 6bbff8b
+  hypothesis: Cash buyers can hold a spot and pay the organiser in person with frontend changes only, with no backend or schema change
+  expected_call: go
+  history: {built_in: b48e592, adds_migration: false, backend_changed: false}
+
+# The pull request was frontend only, but the settings row in the database still needed a
+# follow-up data migration (6bbff8b), so the idea works once that is done first.
+- id: ticketing-h-repoint-event
+  source: ticketing
+  repo: ~/Documents/Event_ticketing
+  ref: a253017
+  hypothesis: The site can be re-pointed at a different event by editing frontend config and content only
+  expected_call: needs-first
+  history: {built_in: e03fb4c, adds_migration: false, backend_changed: false}
