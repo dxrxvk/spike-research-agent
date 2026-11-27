@@ -1,0 +1,136 @@
+# Spike agent
+
+Give it an idea and a codebase. It reads the code and returns a verdict of **go**, **no-go** or **needs-first**, with the file and line behind each reason.
+
+It is a [LangGraph](https://langchain-ai.github.io/langgraph/) pipeline that only reads the repo. Nothing in the target repo is written or executed.
+
+## How it works
+
+```
+intake → map_repo → extract_claims → plan_checks → approve_plan → read_check (one per claim) → merge_evidence → verdict
+```
+
+| Step | What it does | Model call |
+|---|---|---|
+| `intake` | Checks the repo is a git checkout and pins the run to its current commit | No |
+| `map_repo` | An agent with read tools maps the files, models and routes the idea touches | Yes |
+| `extract_claims` | Turns the idea into 3 to 6 claims that reading code can settle | Yes |
+| `plan_checks` | Writes a plan for checking each claim | Yes |
+| `approve_plan` | Pauses and shows you every planned check before anything runs | No |
+| `read_check` | One read-only agent per claim, in parallel, returns proof and a result | Yes |
+| `merge_evidence` | Combines results; disagreeing results for one claim become unclear | No |
+| `verdict` | Applies a fixed rule for the call, then a model writes up reasons and gaps | Rule + write-up |
+
+The call itself is a rule in `nodes/verdict.py`, so a persuasive write-up cannot change it:
+
+- any critical claim fails → **no-go**
+- any other claim fails or is unclear → **needs-first**
+- otherwise → **go**
+
+## Setup
+
+Requires Python 3.13 and [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv sync
+cp .env.example .env   # only needed for the anthropic profile or LangSmith tracing
+```
+
+**Local models (default).** Install [Ollama](https://ollama.com) and pull the model named in `models.yaml`:
+
+```sh
+ollama pull gpt-oss:20b
+```
+
+**Claude.** Put `ANTHROPIC_API_KEY` in `.env` and run with `SPIKE_PROFILE=anthropic`.
+
+## Usage
+
+```sh
+uv run spike run --repo ~/code/my-project "Bookings can be linked to more than one event without a migration"
+uv run spike run --repo ~/code/my-project --rfc proposal.md
+uv run spike resume <thread-id>
+```
+
+The target repo needs at least one commit. At the approval step, press Enter to approve every check, or type something like `approve c1 c3 drop c2`. Runs are saved to `.spike/checkpoints.sqlite`, so an interrupted run can be resumed by its thread id.
+
+## Configuration: `models.yaml`
+
+**Profiles.** Each node has a `provider`, `model` and `effort`. Two profiles ship, `ollama` and `anthropic`. The `profile:` line picks one, and `SPIKE_PROFILE` overrides it for a single run.
+
+**Features.** Optional steps that make no model calls. Both are off by default until the evals show they help.
+
+| Feature | Adds | What it does |
+|---|---|---|
+| `grounding` | `index_repo`, `ground_claims` | Builds an index of every Python class, function and field, then notes on each claim where the names it uses are defined, or that they appear nowhere |
+| `docs` | `collect_docs` | Collects the README and other `.md`/`.rst` sections that share words with the idea. Collected only for now; later steps will read them |
+
+Turn them on for one run with `SPIKE_FEATURES="grounding,docs"`.
+
+## Evals
+
+Scores come from plain code. No model judges a result.
+
+```sh
+uv run python -m evals.verify                       # check every case's label by code search
+uv run python -m evals.run --source click           # run one source, 3 repeats per case
+uv run python -m evals.run --profile anthropic --features "grounding,docs"
+```
+
+`evals/cases.yaml` holds 47 cases across five sources:
+
+| Source | Cases | Where the answers come from |
+|---|---|---|
+| `click` | 10 | pallets/click changelog, judged at the version before and after a change |
+| `httpx` | 8 | encode/httpx changelog, same method |
+| `fea-bench` | 8 | Feature pull requests from [FEA-Bench](https://huggingface.co/datasets/microsoft/FEA-Bench) |
+| `nocode-bench` | 8 | Tasks from NoCode-bench, now [Doc2Feat-bench](https://huggingface.co/datasets/Doc2Feat-bench/Doc2Feat-bench_Verified) |
+| `ticketing` | 13 | A private repo's own pull request history. Skipped when that repo is not on the machine |
+
+Most cases are **pairs**: one statement judged at two versions of the same repo, expected go where the feature exists and no-go where it does not. `evals.verify` confirms each label by searching the code at both versions.
+
+Each run reports:
+
+- **call match**: the verdict equals the expected call
+- **stability**: how often repeats of a case agree
+- **anchor recall**: the evidence cites the lines that hold the real reason
+- **citation validity**: cited `path:line` references exist
+- **unclear rate**: share of checks that could not decide
+- **contradictions** and **worker errors**: labels that disagree with their own proof, and checks that crashed
+
+Each case runs on its own clone under `.spike/eval-repos/`, so source repos are never touched. Results go to `evals/results/` as JSON lines.
+
+## Known limits
+
+- **Local models make mistakes the guards only partly catch.** On `gpt-oss:20b`, claims have named code that does not exist and checks have mislabelled their own proof. The verdict is more reliable on Claude.
+- **Local runs are slow.** One run takes 13 to 20 minutes on a laptop, because Ollama handles one request at a time.
+- **The symbol index covers Python only.** Other languages get a text search.
+- **The index is cached per commit.** With uncommitted changes in the target repo, it can describe older code than the checks read.
+- **Doc selection is by shared words.** A section that states a relevant rule in different words is missed.
+
+## Project layout
+
+```
+src/spike_agent/
+  graph.py            the pipeline and its optional steps
+  config.py           profiles, features, model setup
+  agents.py           the shared read-only agent used by map_repo and read_check
+  tools.py            list_dir, read_file and grep, confined to the target repo
+  state.py            Claim, Evidence, Verdict and the run state
+  cli.py              spike run / spike resume
+  nodes/              one file per step
+evals/
+  cases.yaml          cases and pairs
+  cases.py            loads cases and prepares a clone per case
+  run.py, score.py    runner and scoring
+  verify.py           label checker
+  patches/            feature patches for the benchmark cases
+tests/test_core.py    unit tests, no model calls
+models.yaml           profiles and features
+```
+
+## Tests
+
+```sh
+uv run pytest
+```
