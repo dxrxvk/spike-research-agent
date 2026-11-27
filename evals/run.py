@@ -1,6 +1,9 @@
 """Run the eval cases and score them with plain code.
 
-    uv run python -m evals.run [--profile ollama] [--repeat 3] [--case ID ...]
+    uv run python -m evals.run [--profile ollama] [--repeat 3] [--source NAME ...] [--case ID ...]
+
+Sources: handwritten, click, httpx, fea-bench, nocode-bench. A --case id may be a pair
+name, which selects both of its sides.
 
 Each case runs on its own clone at the pinned ref, so the source repo is never touched.
 Results append to evals/results/<timestamp>-<profile>.jsonl as each run finishes."""
@@ -8,35 +11,16 @@ Results append to evals/results/<timestamp>-<profile>.jsonl as each run finishes
 import argparse
 import json
 import os
-import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
 
 import yaml
 
+from .cases import checkout, load_cases
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-CLONES = ROOT / ".spike" / "eval-repos"
-
-
-def checkout(case: dict) -> Path | None:
-    """Clone the case's repo at its ref (cached). Returns None if a local repo is missing."""
-    dest = CLONES / f"{case['id']}-{case['ref']}"
-    if dest.exists():
-        return dest
-    CLONES.mkdir(parents=True, exist_ok=True)
-    repo = case["repo"]
-    run = lambda *a: subprocess.run(a, check=True, capture_output=True, text=True)
-    if "://" in repo or repo.startswith("git@"):
-        run("git", "clone", "-q", "--depth", "1", "--branch", case["ref"], repo, str(dest))
-    else:
-        src = Path(repo).expanduser()
-        if not (src / ".git").exists():
-            return None
-        run("git", "clone", "-q", "--shared", str(src), str(dest))
-        run("git", "-C", str(dest), "checkout", "-q", case["ref"])
-    return dest
 
 
 def run_case(case: dict, repo: Path) -> dict:
@@ -68,7 +52,7 @@ def run_case(case: dict, repo: Path) -> dict:
         values = graph.get_state(cfg).values
     verdict = values.get("verdict")
     row = score(case, repo, verdict.call if verdict else None, values.get("evidence", []))
-    row.update(case=case["id"], expected=case["expected_call"], error=error,
+    row.update(case=case["id"], source=case["source"], expected=case["expected_call"], error=error,
                claims=len(values.get("claims", [])), seconds=round(time.monotonic() - t0, 1))
     return row
 
@@ -81,16 +65,19 @@ def main():
     p = argparse.ArgumentParser(prog="evals.run")
     p.add_argument("--profile", help="models.yaml profile (default: its `profile:` line)")
     p.add_argument("--repeat", type=int, default=3)
-    p.add_argument("--case", action="append", help="case id; repeat the flag for several")
+    p.add_argument("--case", action="append", help="case or pair id; repeat the flag for several")
+    p.add_argument("--source", action="append", help="only cases from this source; repeatable")
     a = p.parse_args()
     if a.profile:
         os.environ["SPIKE_PROFILE"] = a.profile  # must be set before spike_agent.config loads
 
     from .score import summarise
 
-    cases = yaml.safe_load((HERE / "cases.yaml").read_text())
+    cases = load_cases()
+    if a.source:
+        cases = [c for c in cases if c["source"] in a.source]
     if a.case:
-        cases = [c for c in cases if c["id"] in a.case]
+        cases = [c for c in cases if c["id"] in a.case or c.get("pair") in a.case]
     profile = a.profile or yaml.safe_load((ROOT / "models.yaml").read_text())["profile"]
     out = HERE / "results" / f"{datetime.now():%Y%m%d-%H%M%S}-{profile}.jsonl"
     out.parent.mkdir(exist_ok=True)
@@ -112,18 +99,22 @@ def main():
 
     cols = ["call_match", "stability", "anchor_recall", "citation_validity", "unclear_rate"]
     print(f"\nprofile {profile}, {a.repeat} run(s) per case\n")
-    print(f"{'case':24} {'expected':12} " + " ".join(f"{c:>17}" for c in cols) + "  secs  calls")
+    width = max([24] + [len(c["id"]) for c in cases])
+    print(f"{'case':{width}} {'expected':12} " + " ".join(f"{c:>17}" for c in cols) + "  secs  calls")
     for case in cases:
         mine = [r for r in rows if r["case"] == case["id"]]
         if not mine:
             continue
         s = summarise(mine)
-        print(f"{case['id']:24} {case['expected_call']:12} "
+        print(f"{case['id']:{width}} {case['expected_call']:12} "
               + " ".join(f"{fmt(s[c]):>17}" for c in cols)
               + f"  {s['seconds']:4.0f}  {s['calls']}")
-    if rows:
-        s = summarise(rows)
-        print(f"{'ALL':24} {'':12} " + " ".join(f"{fmt(s[c]):>17}" for c in cols)
+    groups = {src: [r for r in rows if r["source"] == src] for src in dict.fromkeys(r["source"] for r in rows)}
+    for name, mine in [*groups.items(), ("ALL", rows)]:
+        if not mine or (name != "ALL" and len(groups) < 2):
+            continue
+        s = summarise(mine)
+        print(f"{name:{width}} {'':12} " + " ".join(f"{fmt(s[c]):>17}" for c in cols)
               + f"  {s['seconds']:4.0f}  contradictions={s['contradictions']}"
               f" worker_errors={s['worker_errors']}")
     print(f"\nresults: {out}")

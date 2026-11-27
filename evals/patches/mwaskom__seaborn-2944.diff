@@ -1,0 +1,45 @@
+diff --git a/doc/whatsnew/v0.12.0.rst b/doc/whatsnew/v0.12.0.rst
+index 07c98fa907..b1435a6cbd 100644
+--- a/doc/whatsnew/v0.12.0.rst
++++ b/doc/whatsnew/v0.12.0.rst
+@@ -62,6 +62,8 @@ Other updates
+ 
+ - |Feature| Made it easier to customize :class:`FacetGrid` / :class:`PairGrid` / :class:`JointGrid` with a fluent (method-chained) style by adding `apply`/ `pipe` methods. Additionally, fixed the `tight_layout` and `refline` methods so that they return `self` (:pr:`2926`).
+ 
++- |Feature| Added :meth:`FacetGrid.tick_params` and :meth:`PairGrid.tick_params` to customize the appearance of the ticks, tick labels, and gridlines of all subplots at once (:pr:`2944`).
++
+ - |Enhancement| Added a `width` parameter to :func:`barplot` (:pr:`2860`).
+ 
+ - |Enhancement| It is now possible to specify `estimator` as a string in :func:`barplot` and :func:`pointplot`, in addition to a callable (:pr:`2866`).
+diff --git a/seaborn/axisgrid.py b/seaborn/axisgrid.py
+index 4a7dafbd68..12e5bdeb72 100644
+--- a/seaborn/axisgrid.py
++++ b/seaborn/axisgrid.py
+@@ -278,6 +278,27 @@ def legend(self):
+         except AttributeError:
+             return None
+ 
++    def tick_params(self, axis='both', **kwargs):
++        """Modify the ticks, tick labels, and gridlines.
++
++        Parameters
++        ----------
++        axis : {'x', 'y', 'both'}
++            The axis on which to apply the formatting.
++        kwargs : keyword arguments
++            Additional keyword arguments to pass to
++            :meth:`matplotlib.axes.Axes.tick_params`.
++
++        Returns
++        -------
++        self : Grid instance
++            Returns self for easy chaining.
++
++        """
++        for ax in self.figure.axes:
++            ax.tick_params(axis=axis, **kwargs)
++        return self
++
+ 
+ _facet_docs = dict(
+ 

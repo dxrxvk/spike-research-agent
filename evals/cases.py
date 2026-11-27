@@ -1,0 +1,78 @@
+"""Load eval cases and prepare a clean checkout for each one."""
+
+import subprocess
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+CLONES = ROOT / ".spike" / "eval-repos"
+PATCHES = HERE / "patches"
+
+
+def load_cases() -> list[dict]:
+    """Read cases.yaml. A `pair` entry becomes two cases: one per side."""
+    out = []
+    for entry in yaml.safe_load((HERE / "cases.yaml").read_text()):
+        if "pair" not in entry:
+            out.append({"source": "handwritten", **entry})
+            continue
+        base = {k: entry[k] for k in ("repo", "hypothesis") if k in entry}
+        base["source"] = entry.get("source", "paired")
+        for side, call in (("absent_at", "no-go"), ("present_at", "go")):
+            spec = entry[side]
+            out.append({
+                **base,
+                "id": f"{entry['pair']}@{'present' if side == 'present_at' else 'absent'}",
+                "pair": entry["pair"],
+                "ref": str(spec["ref"]),
+                "patch": spec.get("patch"),
+                "expected_call": call,
+                # evidence should cite the anchors when present; they must not exist when absent
+                "anchors": entry["anchors"] if side == "present_at" else [],
+                "absent": entry["anchors"] if side == "absent_at" else [],
+            })
+    return out
+
+
+def _git(*args: str, cwd: Path | None = None) -> None:
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+
+
+def _source(repo: str) -> Path | None:
+    """A local repo with full history: the path itself, or a cached clone of the URL."""
+    if "://" not in repo and not repo.startswith("git@"):
+        src = Path(repo).expanduser()
+        return src if (src / ".git").exists() else None
+    slug = repo.rstrip("/").removesuffix(".git").split("/")[-2:]
+    mirror = CLONES / "_src" / "-".join(slug)
+    if not mirror.exists():
+        mirror.parent.mkdir(parents=True, exist_ok=True)
+        _git("clone", "-q", repo, str(mirror))
+    return mirror
+
+
+def checkout(case: dict) -> Path | None:
+    """A cached clone of the case's repo at its ref, with its patch applied and committed.
+
+    The source repo is never modified. Returns None if a local repo is not on this machine."""
+    name = case["id"] if case.get("pair") else f"{case['id']}-{case['ref']}"
+    dest = CLONES / name
+    if dest.exists():
+        return dest
+    src = _source(case["repo"])
+    if src is None:
+        return None
+    CLONES.mkdir(parents=True, exist_ok=True)
+    tmp = CLONES / f".tmp-{name}"
+    subprocess.run(["rm", "-rf", str(tmp)], check=True)
+    _git("clone", "-q", "--shared", str(src), str(tmp))
+    _git("checkout", "-q", case["ref"], cwd=tmp)
+    if case.get("patch"):
+        _git("apply", "--whitespace=nowarn", str(PATCHES / case["patch"]), cwd=tmp)
+        _git("add", "-A", cwd=tmp)
+        _git("-c", "user.name=evals", "-c", "user.email=evals@local", "commit", "-q",
+             "-m", f"evals: apply {case['patch']}", cwd=tmp)
+    tmp.rename(dest)  # only a finished checkout gets the cached name
+    return dest

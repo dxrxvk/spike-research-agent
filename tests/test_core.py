@@ -216,6 +216,26 @@ def test_old_claims_load_without_grounding():
     assert Claim.model_validate({"id": "c1", "text": "t", "source": "s", "critical": True}).grounding == []
 
 
+def test_eval_cases_load_and_pairs_expand():
+    from evals.cases import load_cases
+    cases = load_cases()
+    ids = [c["id"] for c in cases]
+    assert len(ids) == len(set(ids))
+    assert all(c["expected_call"] in ("go", "no-go", "needs-first") and c["source"] for c in cases)
+    pairs = {}
+    for c in cases:
+        if c.get("pair"):
+            pairs.setdefault(c["pair"], []).append(c)
+    assert pairs
+    for name, (a, b) in pairs.items():
+        absent, present = sorted((a, b), key=lambda c: c["expected_call"] == "go")
+        assert (absent["expected_call"], present["expected_call"]) == ("no-go", "go"), name
+        assert present["anchors"] and absent["absent"] == present["anchors"] and not absent["anchors"]
+        assert absent["hypothesis"] == present["hypothesis"]
+        for c in (a, b):
+            assert not c["patch"] or (Path("evals/patches") / c["patch"]).is_file(), c["id"]
+
+
 # graph wiring, no model calls ---------------------------------------------
 
 def test_graph_interrupts_fans_out_and_resumes(monkeypatch, repo):
