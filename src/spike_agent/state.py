@@ -47,6 +47,7 @@ class SpikeState(TypedDict, total=False):
     git_sha: str
     repo_map: dict
     repo_index: dict
+    docs: list[dict]  # doc sections that bear on the idea: {path, line, heading, text}
     claims: list[Claim]
     evidence: Annotated[list[Evidence], operator.add]
     challenges: list[Challenge]

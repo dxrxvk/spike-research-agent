@@ -67,11 +67,19 @@ def main():
     p.add_argument("--repeat", type=int, default=3)
     p.add_argument("--case", action="append", help="case or pair id; repeat the flag for several")
     p.add_argument("--source", action="append", help="only cases from this source; repeatable")
+    p.add_argument("--features", help='optional steps for this run, e.g. "grounding,docs"; '
+                                      '"" for none (default: models.yaml `features:`)')
     a = p.parse_args()
     if a.profile:
         os.environ["SPIKE_PROFILE"] = a.profile  # must be set before spike_agent.config loads
+    if a.features is not None:
+        os.environ["SPIKE_FEATURES"] = a.features
+
+    from spike_agent.config import features
 
     from .score import summarise
+
+    on = "+".join(sorted(features())) or "none"
 
     cases = load_cases()
     if a.source:
@@ -89,7 +97,7 @@ def main():
             print(f"skip {case['id']}: {case['repo']} is not a git checkout on this machine")
             continue
         for n in range(1, a.repeat + 1):
-            row = run_case(case, repo) | {"profile": profile, "repeat": n}
+            row = run_case(case, repo) | {"profile": profile, "features": on, "repeat": n}
             rows.append(row)
             with out.open("a") as f:
                 f.write(json.dumps(row) + "\n")
@@ -98,7 +106,7 @@ def main():
                   flush=True)
 
     cols = ["call_match", "stability", "anchor_recall", "citation_validity", "unclear_rate"]
-    print(f"\nprofile {profile}, {a.repeat} run(s) per case\n")
+    print(f"\nprofile {profile}, features {on}, {a.repeat} run(s) per case\n")
     width = max([24] + [len(c["id"]) for c in cases])
     print(f"{'case':{width}} {'expected':12} " + " ".join(f"{c:>17}" for c in cols) + "  secs  calls")
     for case in cases:

@@ -5,6 +5,12 @@
 # Ollama: one model for every node, so it stays loaded instead of swapping.
 profile: ollama
 
+# Optional graph steps, all plain code (no model). Off until the evals show they help.
+# Override for one run with SPIKE_FEATURES="grounding,docs" (or "" for none).
+features:
+  grounding: false   # symbol index + notes on what each claim names (index_repo, ground_claims)
+  docs: false        # collect the doc sections that bear on the idea (collect_docs)
+
 profiles:
   anthropic:
     map_repo:        {provider: anthropic, model: claude-haiku-5-5,  effort: medium}

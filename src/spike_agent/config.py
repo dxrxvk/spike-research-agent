@@ -16,9 +16,38 @@ MAX_TOKENS = 16000
 OLLAMA_CONTEXT = 65536
 
 
+FEATURES = {"grounding", "docs"}  # optional graph steps; see models.yaml `features:`
+
+
+@cache
+def _config() -> dict:
+    return yaml.safe_load((ROOT / "models.yaml").read_text())
+
+
+def features() -> dict[str, str | bool]:
+    """Which optional steps are on. models.yaml `features:` sets the defaults;
+    SPIKE_FEATURES="grounding,docs" replaces them for one run ("" switches all off)."""
+    env = os.environ.get("SPIKE_FEATURES")
+    if env is None:
+        chosen = dict(_config().get("features") or {})
+    else:
+        chosen = {}
+        for item in filter(None, (s.strip() for s in env.split(","))):
+            name, _, value = item.partition("=")
+            chosen[name] = value or True
+    unknown = set(chosen) - FEATURES
+    if unknown:
+        raise ValueError(f"Unknown feature(s) {sorted(unknown)}; known: {sorted(FEATURES)}")
+    return {k: v for k, v in chosen.items() if v not in (False, None, "off", "false")}
+
+
+def feature(name: str) -> str | bool:
+    return features().get(name, False)
+
+
 @cache
 def _models() -> dict:
-    cfg = yaml.safe_load((ROOT / "models.yaml").read_text())
+    cfg = _config()
     profile = os.environ.get("SPIKE_PROFILE") or cfg["profile"]
     try:
         return cfg["profiles"][profile]

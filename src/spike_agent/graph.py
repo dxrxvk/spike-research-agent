@@ -4,8 +4,12 @@ arrive in week 2; dispatch already routes "spike" so that change is additive."""
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
+from .config import feature
 from .nodes.approve import approve_plan
+from .nodes.collect_docs import collect_docs
 from .nodes.extract_claims import extract_claims
+from .nodes.ground_claims import ground_claims
+from .nodes.index_repo import index_repo
 from .nodes.intake import intake
 from .nodes.map_repo import map_repo
 from .nodes.merge import merge_evidence
@@ -39,17 +43,25 @@ def dispatch(state: SpikeState):
 
 
 def build(checkpointer=None, store=None):
+    """Build the graph. Optional steps join the opening chain when their feature is on;
+    with every feature off this is the plain week 1 graph."""
+    chain = [("intake", intake)]
+    if feature("grounding"):
+        chain.append(("index_repo", index_repo))
+    if feature("docs"):
+        chain.append(("collect_docs", collect_docs))
+    chain += [("map_repo", map_repo), ("extract_claims", extract_claims)]
+    if feature("grounding"):
+        chain.append(("ground_claims", ground_claims))
+    chain += [("plan_checks", plan_checks), ("approve_plan", approve_plan)]
+
     b = StateGraph(SpikeState)
-    for name, fn in [("intake", intake), ("map_repo", map_repo),
-                     ("extract_claims", extract_claims), ("plan_checks", plan_checks),
-                     ("approve_plan", approve_plan), ("read_check", safe(read_check)),
+    for name, fn in [*chain, ("read_check", safe(read_check)),
                      ("merge_evidence", merge_evidence), ("verdict", verdict)]:
         b.add_node(name, fn)
-    b.add_edge(START, "intake")
-    b.add_edge("intake", "map_repo")
-    b.add_edge("map_repo", "extract_claims")
-    b.add_edge("extract_claims", "plan_checks")
-    b.add_edge("plan_checks", "approve_plan")
+    b.add_edge(START, chain[0][0])
+    for (a, _), (nxt, _) in zip(chain, chain[1:]):
+        b.add_edge(a, nxt)
     b.add_conditional_edges("approve_plan", dispatch, [*WORKERS.values(), "verdict"])
     for w in WORKERS.values():
         b.add_edge(w, "merge_evidence")

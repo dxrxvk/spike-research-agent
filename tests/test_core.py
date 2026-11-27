@@ -266,3 +266,78 @@ def test_graph_interrupts_fans_out_and_resumes(monkeypatch, repo):
     assert sorted(seen) == ["c1", "c2"]
     assert [c.status for c in final["claims"]] == ["done", "done"]
     assert final["repo_map"]["call"] == "go"
+    assert "repo_index" not in final and "docs" not in final   # features are off by default
+
+
+def test_features_switch(monkeypatch):
+    from spike_agent import config
+    monkeypatch.delenv("SPIKE_FEATURES", raising=False)
+    assert config.features() == {}                              # models.yaml ships both off
+    monkeypatch.setenv("SPIKE_FEATURES", "grounding, docs")
+    assert config.features() == {"grounding": True, "docs": True} and config.feature("docs")
+    monkeypatch.setenv("SPIKE_FEATURES", "docs=off,grounding")
+    assert config.features() == {"grounding": True} and not config.feature("docs")
+    monkeypatch.setenv("SPIKE_FEATURES", "")
+    assert config.features() == {}
+    monkeypatch.setenv("SPIKE_FEATURES", "grounding,dcos")
+    with pytest.raises(ValueError, match="dcos"):
+        config.features()
+
+
+def test_doc_sections_and_selection(repo):
+    from spike_agent.nodes.collect_docs import MAX_CHARS, all_sections, select
+    (repo / "README.md").write_text(
+        "Ticketing for one party.\n\n# Payments\n\nNo payment provider: guests pay by bank "
+        "transfer.\n\n```\n# not a heading\n```\n\n## Design decisions\n\nA single event only.\n")
+    (repo / "docs").mkdir()
+    (repo / "docs" / "guide.rst").write_text(
+        "Check-in\n========\n\nGuests are ticked off a printed list on arrival.\n\n"
+        "Colours\n-------\n\nThe poster is orange.\n")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "notes.md").write_text("# Payments\n\npayment provider test notes\n")
+    found = all_sections(str(repo))
+    labels = {(s["path"], s["line"], s["heading"]) for s in found}
+    assert labels == {("README.md", 1, ""), ("README.md", 3, "Payments"),
+                      ("README.md", 11, "Design decisions"),
+                      ("docs/guide.rst", 1, "Check-in"), ("docs/guide.rst", 6, "Colours")}
+    assert "# not a heading" in next(s for s in found if s["heading"] == "Payments")["text"]
+
+    picked = select(found, "Add a card payment provider so guests can pay online")
+    assert [s["heading"] for s in picked] == ["Payments", "Check-in"]   # strongest match first
+    picked = select(found, "Sell tickets for a second event")
+    assert picked[0]["heading"] == "Design decisions"           # rule-like heading ranks first
+    assert select(found, "Rewrite everything in Rust") == []
+    big = [{"path": "a.md", "line": i, "heading": "h", "text": "event " + "x" * 1400} for i in range(9)]
+    assert sum(len(s["text"]) for s in select(big, "event")) <= MAX_CHARS
+
+
+def test_graph_with_grounding_and_docs_on(monkeypatch, repo, tmp_path):
+    import subprocess
+    from spike_agent.nodes import index_repo as index_module
+    (repo / "README.md").write_text("# Arrival\n\nGuests are marked as arrived at the door.\n")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.email=a@b", "-c", "user.name=t",
+                    "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    monkeypatch.setenv("SPIKE_FEATURES", "grounding,docs")
+    monkeypatch.setattr(index_module, "CACHE", tmp_path / "maps")
+    monkeypatch.setattr(G, "map_repo", lambda s: {"repo_map": {"stack": "test"}})
+    monkeypatch.setattr(G, "extract_claims", lambda s: {"claims": [Claim(
+        id="c1", text="`Guest` has `arrived` and `booked_tickets`", source="s", critical=True)]})
+    monkeypatch.setattr(G, "plan_checks", lambda s: {})
+    monkeypatch.setattr(G, "read_check", lambda p: {"evidence": [ev(1, "holds")]})
+    monkeypatch.setattr(G, "verdict", lambda s: {"verdict": None})
+
+    g = G.build(checkpointer=InMemorySaver())
+    cfg = {"configurable": {"thread_id": "t"}}
+    g.invoke({"hypothesis": "Record guest arrival at the door", "repo_path": str(repo)}, cfg)
+    waiting = g.get_state(cfg)
+    assert waiting.next == ("approve_plan",)
+    shown = waiting.tasks[0].interrupts[0].value["claims"][0]["grounding"]
+    assert any("`Guest` is defined at app/models.py:1" in n for n in shown)
+    assert any("`booked_tickets` is not defined" in n for n in shown)
+
+    g.invoke(Command(resume={"approve": "all"}), cfg)
+    final = g.get_state(cfg).values
+    assert [(d["path"], d["line"], d["heading"]) for d in final["docs"]] == [("README.md", 1, "Arrival")]
+    assert final["repo_index"]["python_files"] == 1 and (tmp_path / "maps").is_dir()
+    assert final["claims"][0].status == "done"
