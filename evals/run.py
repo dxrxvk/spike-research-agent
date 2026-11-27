@@ -2,7 +2,7 @@
 
     uv run python -m evals.run [--profile ollama] [--repeat 3] [--source NAME ...] [--case ID ...]
 
-Sources: handwritten, click, httpx, fea-bench, nocode-bench. A --case id may be a pair
+Sources: click, httpx, fea-bench, nocode-bench, ticketing. A --case id may be a pair
 name, which selects both of its sides.
 
 Each case runs on its own clone at the pinned ref, so the source repo is never touched.

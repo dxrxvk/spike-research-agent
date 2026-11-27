@@ -35,6 +35,7 @@
     - {path: tickets/exports.py, pattern: "def sort_key"}
 
 - id: click-env-args
+  source: click
   repo: https://github.com/pallets/click.git
   ref: 8.1.7
   hypothesis: With one app-wide setting, every option and every positional argument in a Click app can take its value from an environment variable, without per-parameter code
@@ -43,6 +44,7 @@
     - {path: src/click/core.py, pattern: "allow_from_autoenv"}
 
 - id: click-env-options
+  source: click
   repo: https://github.com/pallets/click.git
   ref: 8.1.7
   hypothesis: With one app-wide setting, every option in a Click app can take its value from an environment variable, without per-option code
