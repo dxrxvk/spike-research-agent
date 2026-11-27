@@ -295,7 +295,14 @@ def test_doc_sections_and_selection(repo):
         "Colours\n-------\n\nThe poster is orange.\n")
     (repo / "tests").mkdir()
     (repo / "tests" / "notes.md").write_text("# Payments\n\npayment provider test notes\n")
+    for folder in (".github", ".claude/notes", ".claude/skills/review"):
+        (repo / folder).mkdir(parents=True)
+    (repo / ".github" / "PULL_REQUEST_TEMPLATE.md").write_text("# Payments\n\nhidden\n")
+    (repo / ".claude" / "notes" / "scratch.md").write_text("# Payments\n\nhidden\n")
+    (repo / ".claude" / "skills" / "review" / "SKILL.md").write_text("# Money\n\nInteger cents.\n")
     found = all_sections(str(repo))
+    assert {s["path"] for s in found if s["path"].startswith(".")} == {".claude/skills/review/SKILL.md"}
+    found = [s for s in found if not s["path"].startswith(".")]
     labels = {(s["path"], s["line"], s["heading"]) for s in found}
     assert labels == {("README.md", 1, ""), ("README.md", 3, "Payments"),
                       ("README.md", 11, "Design decisions"),

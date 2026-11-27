@@ -13,6 +13,7 @@ from ..tools import _walk
 
 DOC_SUFFIXES = {".md", ".rst"}
 SKIP_PARTS = {"tests", "test", "fixtures"}
+KEEP_HIDDEN = (".claude", "skills")   # the one dot-folder whose docs are kept
 MAX_FILE_BYTES = 300_000
 MAX_SECTIONS = 8
 MAX_CHARS = 6000          # across all chosen sections
@@ -70,12 +71,23 @@ def sections(path: str, text: str) -> list[dict]:
     return out
 
 
+def _hidden(rel: Path) -> bool:
+    """Inside a dot-folder (.github, .venv, .claude) — except agent skill files, which
+    often state the project's rules."""
+    folders = rel.parts[:-1]
+    if folders[:2] == KEEP_HIDDEN:
+        return False
+    return any(part.startswith(".") for part in folders)
+
+
 def all_sections(repo_path: str) -> list[dict]:
     root = Path(repo_path).resolve()
     out = []
     for p in _walk(root):
         rel = p.relative_to(root)
         if p.suffix.lower() not in DOC_SUFFIXES or SKIP_PARTS & set(rel.parts[:-1]):
+            continue
+        if _hidden(rel):
             continue
         try:
             if p.stat().st_size > MAX_FILE_BYTES:
