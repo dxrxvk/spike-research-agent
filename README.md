@@ -33,7 +33,7 @@ Requires Python 3.13 and [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv sync
-cp .env.example .env   # only needed for the anthropic profile or LangSmith tracing
+cp .env.example .env   # only needed for the anthropic profile or LangSmith tracing (off by default)
 ```
 
 **Local models (default).** Install [Ollama](https://ollama.com) and pull the model named in `models.yaml`:
@@ -66,6 +66,24 @@ The target repo needs at least one commit. At the approval step, press Enter to 
 | `docs` | `collect_docs` | Collects the README and other `.md`/`.rst` sections that share words with the idea. Collected only for now; later steps will read them |
 
 Turn them on for one run with `SPIKE_FEATURES="grounding,docs"`.
+
+## Tracing with LangSmith
+
+Tracing is off by default. To turn it on, set these in `.env`:
+
+```sh
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=<your key>
+LANGSMITH_PROJECT=spike-research-agent
+```
+
+Every run then appears in LangSmith as one trace with each step, model call and tool call nested inside it. Runs are tagged so they can be filtered:
+
+- `profile:ollama` or `profile:anthropic`, and `feature:<name>` for each feature that was on
+- CLI runs carry the target repo's folder name as metadata
+- eval runs are named `eval:<case id>` and tagged `eval` and `source:<name>`, with the case, expected call and repeat number as metadata
+
+A trace uploads every prompt, which includes the code the agent reads from the target repo. That applies on the `ollama` profile too, so a local-model run is only fully local while tracing is off. The CLI prints a line at the start of any run that is being traced.
 
 ## Evals
 

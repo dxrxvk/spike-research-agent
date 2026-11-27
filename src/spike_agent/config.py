@@ -45,10 +45,34 @@ def feature(name: str) -> str | bool:
     return features().get(name, False)
 
 
+def active_profile() -> str:
+    return os.environ.get("SPIKE_PROFILE") or _config()["profile"]
+
+
+def tracing_on() -> bool:
+    """True when runs are being sent to LangSmith (LANGSMITH_TRACING=true plus an API key)."""
+    from langsmith import utils
+
+    return bool(utils.tracing_is_enabled()) and bool(os.environ.get("LANGSMITH_API_KEY"))
+
+
+def run_config(thread_id: str, name: str = "spike", tags: tuple[str, ...] = (), **metadata) -> dict:
+    """Config for one graph run: its thread id, plus the name, tags and metadata shown on
+    the LangSmith trace so runs can be filtered by profile, feature or eval case.
+    The extra keys do nothing when tracing is off."""
+    profile, on = active_profile(), sorted(features())
+    return {
+        "configurable": {"thread_id": thread_id},
+        "run_name": name,
+        "tags": [f"profile:{profile}", *(f"feature:{f}" for f in on), *tags],
+        "metadata": {"profile": profile, "features": on, **metadata},
+    }
+
+
 @cache
 def _models() -> dict:
     cfg = _config()
-    profile = os.environ.get("SPIKE_PROFILE") or cfg["profile"]
+    profile = active_profile()
     try:
         return cfg["profiles"][profile]
     except KeyError:

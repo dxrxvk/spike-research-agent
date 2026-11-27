@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -23,19 +24,24 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 
 
-def run_case(case: dict, repo: Path) -> dict:
+def run_case(case: dict, repo: Path, repeat: int = 1) -> dict:
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
     from langgraph.types import Command
 
     from spike_agent.cli import CHECKPOINT_TYPES
+    from spike_agent.config import run_config
     from spike_agent.graph import build
 
     from .score import score
 
     serde = JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_TYPES)
     graph = build(checkpointer=InMemorySaver(serde=serde))
-    cfg = {"configurable": {"thread_id": "eval"}}
+    # One thread per run, labelled so traces can be filtered by case, source or expected call.
+    cfg = run_config(f"eval-{case['id']}-{repeat}-{uuid.uuid4().hex[:8]}",
+                     name=f"eval:{case['id']}", tags=("eval", f"source:{case['source']}"),
+                     case=case["id"], source=case["source"],
+                     expected=case["expected_call"], repeat=repeat)
     t0 = time.monotonic()
     error, values = None, {}
     try:
@@ -97,7 +103,7 @@ def main():
             print(f"skip {case['id']}: {case['repo']} is not a git checkout on this machine")
             continue
         for n in range(1, a.repeat + 1):
-            row = run_case(case, repo) | {"profile": profile, "features": on, "repeat": n}
+            row = run_case(case, repo, n) | {"profile": profile, "features": on, "repeat": n}
             rows.append(row)
             with out.open("a") as f:
                 f.write(json.dumps(row) + "\n")

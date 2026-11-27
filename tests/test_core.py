@@ -284,6 +284,18 @@ def test_features_switch(monkeypatch):
         config.features()
 
 
+def test_run_config_labels_the_trace(monkeypatch):
+    from spike_agent import config
+    monkeypatch.setenv("SPIKE_PROFILE", "anthropic")
+    monkeypatch.setenv("SPIKE_FEATURES", "docs")
+    cfg = config.run_config("t1", name="eval:x", tags=("eval",), case="x", repeat=2)
+    assert cfg["configurable"] == {"thread_id": "t1"} and cfg["run_name"] == "eval:x"
+    assert cfg["tags"] == ["profile:anthropic", "feature:docs", "eval"]
+    assert cfg["metadata"] == {"profile": "anthropic", "features": ["docs"], "case": "x", "repeat": 2}
+    monkeypatch.delenv("LANGSMITH_API_KEY", raising=False)
+    assert config.tracing_on() is False                         # no key, so nothing is uploaded
+
+
 def test_doc_sections_and_selection(repo):
     from spike_agent.nodes.collect_docs import MAX_CHARS, all_sections, select
     (repo / "README.md").write_text(
