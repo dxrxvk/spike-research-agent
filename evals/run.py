@@ -81,11 +81,13 @@ def main():
     if a.features is not None:
         os.environ["SPIKE_FEATURES"] = a.features
 
-    from spike_agent.config import features
+    from spike_agent.config import features, tracing_notice
 
     from .score import summarise
 
     on = "+".join(sorted(features())) or "none"
+    if notice := tracing_notice():
+        print(notice, flush=True)
 
     cases = load_cases()
     if a.source:

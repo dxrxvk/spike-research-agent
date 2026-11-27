@@ -49,11 +49,24 @@ def active_profile() -> str:
     return os.environ.get("SPIKE_PROFILE") or _config()["profile"]
 
 
+def _langsmith_env(name: str) -> str | None:
+    """A LangSmith setting under either prefix it accepts (LANGSMITH_ or the older LANGCHAIN_)."""
+    return os.environ.get(f"LANGSMITH_{name}") or os.environ.get(f"LANGCHAIN_{name}")
+
+
 def tracing_on() -> bool:
-    """True when runs are being sent to LangSmith (LANGSMITH_TRACING=true plus an API key)."""
+    """True when runs are being sent to LangSmith: tracing switched on, and an API key set."""
     from langsmith import utils
 
-    return bool(utils.tracing_is_enabled()) and bool(os.environ.get("LANGSMITH_API_KEY"))
+    return bool(utils.tracing_is_enabled()) and bool(_langsmith_env("API_KEY"))
+
+
+def tracing_notice() -> str | None:
+    """One line to print before any traced run, since a trace uploads prompts and code."""
+    if not tracing_on():
+        return None
+    return (f"tracing to LangSmith project {_langsmith_env('PROJECT') or 'default'!r} "
+            "(prompts and code excerpts are uploaded; set LANGSMITH_TRACING=false to stop)")
 
 
 def run_config(thread_id: str, name: str = "spike", tags: tuple[str, ...] = (), **metadata) -> dict:

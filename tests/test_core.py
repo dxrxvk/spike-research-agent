@@ -292,8 +292,9 @@ def test_run_config_labels_the_trace(monkeypatch):
     assert cfg["configurable"] == {"thread_id": "t1"} and cfg["run_name"] == "eval:x"
     assert cfg["tags"] == ["profile:anthropic", "feature:docs", "eval"]
     assert cfg["metadata"] == {"profile": "anthropic", "features": ["docs"], "case": "x", "repeat": 2}
-    monkeypatch.delenv("LANGSMITH_API_KEY", raising=False)
-    assert config.tracing_on() is False                         # no key, so nothing is uploaded
+    for var in ("LANGSMITH_API_KEY", "LANGCHAIN_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+    assert config.tracing_on() is False and config.tracing_notice() is None   # no key, no upload
 
 
 def test_doc_sections_and_selection(repo):

@@ -5,7 +5,6 @@ inspected or forked later (time travel for the talk)."""
 
 import argparse
 import json
-import os
 import sqlite3
 import sys
 import uuid
@@ -15,7 +14,7 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
-from .config import ROOT, run_config, tracing_on
+from .config import ROOT, run_config, tracing_notice
 from .graph import build
 
 DB = ROOT / ".spike" / "checkpoints.sqlite"
@@ -90,10 +89,8 @@ def main(argv: list[str] | None = None):
     a = p.parse_args(argv)
 
     graph = _graph()
-    if tracing_on():
-        # Traces include prompts and the code the agent reads, so say so on every run.
-        print(f"tracing to LangSmith project {os.environ.get('LANGSMITH_PROJECT', 'default')!r} "
-              "(prompts and code excerpts are uploaded; set LANGSMITH_TRACING=false to stop)")
+    if notice := tracing_notice():
+        print(notice)
     if a.cmd == "run":
         hyp = a.rfc.read_text() if a.rfc else a.hypothesis
         if not hyp:
