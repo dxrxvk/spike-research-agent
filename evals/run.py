@@ -41,13 +41,16 @@ def checkout(case: dict) -> Path | None:
 
 def run_case(case: dict, repo: Path) -> dict:
     from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
     from langgraph.types import Command
 
+    from spike_agent.cli import CHECKPOINT_TYPES
     from spike_agent.graph import build
 
     from .score import score
 
-    graph = build(checkpointer=InMemorySaver())
+    serde = JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_TYPES)
+    graph = build(checkpointer=InMemorySaver(serde=serde))
     cfg = {"configurable": {"thread_id": "eval"}}
     t0 = time.monotonic()
     error, values = None, {}
