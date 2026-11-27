@@ -16,6 +16,7 @@ class Claim(BaseModel):
     critical: bool = Field(description="If this fails, the idea fails as stated")
     approved: bool = False
     status: Literal["pending", "done"] = "pending"
+    grounding: list[str] = Field(default_factory=list, description="What code search found about names in the claim")
 
 
 class Evidence(BaseModel):
@@ -45,6 +46,7 @@ class SpikeState(TypedDict, total=False):
     repo_path: str
     git_sha: str
     repo_map: dict
+    repo_index: dict
     claims: list[Claim]
     evidence: Annotated[list[Evidence], operator.add]
     challenges: list[Challenge]

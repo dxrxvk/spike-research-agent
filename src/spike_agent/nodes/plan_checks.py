@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from ..config import model_for
 from ..state import SpikeState
+from .ground_claims import notes_block
 
 # Week 1 is read-only: the planner may say a claim needs a spike, but it is checked by
 # reading and the worker reports what reading could not settle. Flip in week 2.
@@ -35,7 +36,7 @@ def plan_checks(state: SpikeState) -> dict:
     llm = model_for("plan_checks").with_structured_output(CheckPlans, method="json_schema")
     out: CheckPlans = llm.invoke([
         ("system", SYSTEM),
-        ("user", "Claims:\n" + "\n".join(f"{c.id}: {c.text}" for c in pending)
+        ("user", "Claims:\n" + "\n".join(f"{c.id}: {c.text}{notes_block(c)}" for c in pending)
                  + f"\n\nRepo map:\n{json.dumps(state['repo_map'], indent=1)}"),
     ])
     by_id = {p.claim_id: p for p in out.plans}

@@ -124,7 +124,8 @@ def main():
     if rows:
         s = summarise(rows)
         print(f"{'ALL':24} {'':12} " + " ".join(f"{fmt(s[c]):>17}" for c in cols)
-              + f"  {s['seconds']:4.0f}  contradictions={s['contradictions']}")
+              + f"  {s['seconds']:4.0f}  contradictions={s['contradictions']}"
+              f" worker_errors={s['worker_errors']}")
     print(f"\nresults: {out}")
 
 

@@ -31,6 +31,9 @@ def score(case: dict, repo: Path, call: str | None, evidence: list[Evidence]) ->
     for e in evidence:
         v, i = check_citations(e.proof, str(repo))
         valid, invalid = valid + len(v), invalid + len(i)
+    # A crashed check is stored as "unclear" by graph.safe(); count it as an error instead.
+    errors = [e for e in evidence if e.proof.startswith("worker error:")]
+    judged = [e for e in evidence if e not in errors]
     anchors = case.get("anchors", [])
     found = sum(anchor_found(repo, a, evidence) for a in anchors)
     return {
@@ -39,8 +42,9 @@ def score(case: dict, repo: Path, call: str | None, evidence: list[Evidence]) ->
         "anchor_recall": found / len(anchors) if anchors else None,
         "citations": valid + invalid,
         "citation_validity": valid / (valid + invalid) if valid + invalid else None,
-        "unclear_rate": (sum(e.result == "unclear" for e in evidence) / len(evidence)
-                         if evidence else None),
+        "unclear_rate": (sum(e.result == "unclear" for e in judged) / len(judged)
+                         if judged else None),
+        "worker_errors": len(errors),
         "contradictions": sum("[label contradicted" in e.proof for e in evidence),
         "checks": len(evidence),
         "tokens": sum(e.tokens for e in evidence),
@@ -63,5 +67,6 @@ def summarise(rows: list[dict]) -> dict:
         "citation_validity": mean([r["citation_validity"] for r in rows]),
         "unclear_rate": mean([r["unclear_rate"] for r in rows]),
         "contradictions": sum(r["contradictions"] for r in rows),
+        "worker_errors": sum(r.get("worker_errors", 0) for r in rows),
         "seconds": mean([r["seconds"] for r in rows]),
     }

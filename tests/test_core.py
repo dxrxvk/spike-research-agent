@@ -160,11 +160,60 @@ def test_eval_scores(repo):
     row = score(case, repo, "no-go", evidence)
     assert row["call_match"] and row["anchor_recall"] == 1.0   # line 1 is within NEAR of the cite
     assert row["citation_validity"] == 0.5 and row["unclear_rate"] == 0.5
-    assert row["contradictions"] == 1
+    assert row["contradictions"] == 1 and row["worker_errors"] == 0
+    crashed = score(case, repo, "needs-first", evidence + [
+        Evidence(claim_id="c3", result="unclear", proof="worker error: ValueError: boom")])
+    assert crashed["worker_errors"] == 1 and crashed["unclear_rate"] == 0.5  # not inflated
     miss = score(case, repo, "go", [])
     assert not miss["call_match"] and miss["anchor_recall"] == 0 and miss["citation_validity"] is None
     s = summarise([row | {"seconds": 1}, miss | {"seconds": 3}])
     assert s["call_match"] == 0.5 and s["stability"] == 0.5 and s["seconds"] == 2
+
+
+def test_index_and_grounding(repo):
+    from spike_agent.nodes.ground_claims import ground, notes_block
+    from spike_agent.nodes.index_repo import build_index
+    (repo / "app" / "views.py").write_text("def scan(request):\n    return None\n")
+    (repo / "app" / "ui.js").write_text("const bookedTickets = 1\n")
+    index = build_index(str(repo))
+    syms = {(s["name"], s["kind"], s["path"], s["line"], s["parent"]) for s in index["symbols"]}
+    assert ("Guest", "class", "app/models.py", 1, None) in syms
+    assert ("arrived", "field", "app/models.py", 2, "Guest") in syms
+    assert ("scan", "function", "app/views.py", 1, None) in syms
+    assert index["python_files"] == 2 and index["other_source_files"] == 1
+
+    text = ("The `Guest` model in app/models.py (lines 40-90) has `Guest.arrived` and "
+            "`booked_tickets`; `bookedTickets` is set; see frontend/main.py and `SECRET_KEY`.")
+    notes = ground(text, index, str(repo))
+    joined = "\n".join(notes)
+    assert "path `frontend/main.py` does not exist" in joined
+    assert "`Guest` is defined at app/models.py:1" in joined
+    assert "`arrived` is defined at app/models.py:2 (field of Guest)" in joined
+    assert "`booked_tickets` is not defined" in joined and "appears nowhere" in joined
+    assert "first appears at app/ui.js:1" in joined            # found by text search, not the index
+    assert "does not exist" in joined and "lines 40-90" not in text.replace("(lines 40-90)", "")
+    assert "hunter2" not in joined and "`SECRET_KEY` is not defined" in joined  # .env never read
+    c = claim(1).model_copy(update={"grounding": notes})
+    assert notes_block(c).count("\n- ") == len(notes) and notes_block(claim(2)) == ""
+
+
+def test_grounding_flags_a_class_outside_the_cited_lines(repo):
+    from spike_agent.nodes.ground_claims import ground
+    from spike_agent.nodes.index_repo import build_index
+    (repo / "app" / "big.py").write_text("x = 1\n" * 5 + "class Booking:\n    pass\n")
+    notes = ground("`Booking` in app/big.py (lines 1-3) links to an event.",
+                   build_index(str(repo)), str(repo))
+    assert any("defined at app/big.py:6, outside the cited lines 1-3" in n for n in notes)
+    # the range is checked against the name just before it, and a file name is not a symbol
+    ok = ground("`Booking` in app/big.py (lines 5-7) uses `Guest`, per `README.md`.",
+                build_index(str(repo)), str(repo))
+    assert not any("outside the cited lines" in n for n in ok)
+    (repo / "Makefile").write_text("test:\n")
+    assert ground("Run via `Makefile`.", build_index(str(repo)), str(repo)) == []
+
+
+def test_old_claims_load_without_grounding():
+    assert Claim.model_validate({"id": "c1", "text": "t", "source": "s", "critical": True}).grounding == []
 
 
 # graph wiring, no model calls ---------------------------------------------

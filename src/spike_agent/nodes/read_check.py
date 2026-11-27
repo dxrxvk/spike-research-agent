@@ -81,7 +81,8 @@ reading can't decide it (say what would: a test run, a diff, a live service). Do
 
 def read_check(payload: WorkerInput) -> dict:
     claim = payload["claim"]
-    task = (f"Claim {claim.id}: {claim.text}\n\nPlan: {claim.plan}\n\n"
+    from .ground_claims import notes_block  # local import: ground_claims imports this module
+    task = (f"Claim {claim.id}: {claim.text}{notes_block(claim)}\n\nPlan: {claim.plan}\n\n"
             f"Repo map:\n{json.dumps(payload['repo_map'], indent=1)}")
     finding, tokens, seconds = run_read_agent(
         "read_check", payload["repo_path"], SYSTEM, task, Finding, max_tool_calls=15
