@@ -1,0 +1,49 @@
+# Eval cases. Every expected_call was checked by reading the code at `ref`.
+# An anchor is a file plus a text pattern: evidence counts as finding the real reason when
+# it cites a line near a match, or quotes the pattern while naming the file.
+# repo: a git URL (cloned at the tag) or a local checkout (cloned, never modified).
+
+- id: ticketing-two-events
+  repo: ~/Documents/Event_ticketing
+  ref: b48e592
+  hypothesis: The site can sell tickets for two events at the same time without schema changes
+  expected_call: no-go
+  anchors:
+    - {path: tickets/models.py, pattern: "objects.get(pk=1)"}
+    - {path: tickets/services.py, pattern: "select_for_update().get(pk=1)"}
+
+- id: ticketing-venue-csv
+  repo: ~/Documents/Event_ticketing
+  ref: b48e592
+  hypothesis: The organiser can already download a venue guest list CSV containing only the names of guests whose booking is confirmed, with no code changes
+  expected_call: go
+  anchors:
+    - {path: tickets/exports.py, pattern: "booking__status__in=Booking.CONFIRMED_STATUSES"}
+    - {path: tickets/admin.py, pattern: "exports/venue.csv"}
+
+# Softest case: the export exists, but it sorts on the whole name, not the surname
+# (exports.py sort_key). Needs-first only if the model treats sort order as non-critical.
+- id: ticketing-surname-sort
+  repo: ~/Documents/Event_ticketing
+  ref: b48e592
+  hypothesis: The venue guest list export already exists, and as a minor detail it is sorted by surname
+  expected_call: needs-first
+  anchors:
+    - {path: tickets/exports.py, pattern: "def sort_key"}
+
+- id: click-env-args
+  repo: https://github.com/pallets/click.git
+  ref: 8.1.7
+  hypothesis: With one app-wide setting, every option and every positional argument in a Click app can take its value from an environment variable, without per-parameter code
+  expected_call: no-go
+  anchors:
+    - {path: src/click/core.py, pattern: "allow_from_autoenv"}
+
+- id: click-env-options
+  repo: https://github.com/pallets/click.git
+  ref: 8.1.7
+  hypothesis: With one app-wide setting, every option in a Click app can take its value from an environment variable, without per-option code
+  expected_call: go
+  anchors:
+    - {path: src/click/core.py, pattern: "auto_envvar_prefix"}
+    - {path: src/click/core.py, pattern: "allow_from_autoenv"}

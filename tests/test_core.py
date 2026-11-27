@@ -8,7 +8,7 @@ from spike_agent import graph as G
 from spike_agent.nodes.approve import apply_decision
 from spike_agent.nodes.map_repo import drop_missing
 from spike_agent.nodes.merge import consolidate
-from spike_agent.nodes.read_check import Finding, label
+from spike_agent.nodes.read_check import Finding, check_citations, label
 from spike_agent.nodes.verdict import make_call
 from spike_agent.state import Claim, Evidence
 from spike_agent.tools import PathEscape, make_tools, resolve
@@ -141,6 +141,30 @@ def test_warns_when_ollama_prompt_nears_context(capsys):
 def test_label_follows_conclusion_and_catches_contradictions(conclusion, claim_is, expected):
     f = Finding(proof="x.py:1 ...", conclusion=conclusion, claim_is=claim_is)
     assert label(f)[0] == expected
+
+
+def test_check_citations(repo):
+    proof = ("app/models.py:2 shows the field; `app/models.py` (lines 1\u20112) defines Guest. "
+             "app/models.py:99 and app/missing.py:1 and ../x.py:1 are wrong.")
+    valid, invalid = check_citations(proof, str(repo))
+    assert valid == [("app/models.py", 2, 2), ("app/models.py", 1, 2)]
+    assert len(invalid) == 3
+
+
+def test_eval_scores(repo):
+    from evals.score import score, summarise
+    case = {"expected_call": "no-go", "anchors": [{"path": "app/models.py", "pattern": "arrived"},
+                                                    {"path": "app/models.py", "pattern": "class Guest"}]}
+    evidence = [Evidence(claim_id="c1", result="fails", proof="app/models.py:2 has arrived = None"),
+                Evidence(claim_id="c2", result="unclear", proof="see app/nope.py:3 [label contradicted the conclusion]")]
+    row = score(case, repo, "no-go", evidence)
+    assert row["call_match"] and row["anchor_recall"] == 1.0   # line 1 is within NEAR of the cite
+    assert row["citation_validity"] == 0.5 and row["unclear_rate"] == 0.5
+    assert row["contradictions"] == 1
+    miss = score(case, repo, "go", [])
+    assert not miss["call_match"] and miss["anchor_recall"] == 0 and miss["citation_validity"] is None
+    s = summarise([row | {"seconds": 1}, miss | {"seconds": 3}])
+    assert s["call_match"] == 0.5 and s["stability"] == 0.5 and s["seconds"] == 2
 
 
 # graph wiring, no model calls ---------------------------------------------

@@ -1,11 +1,13 @@
 import json
 import re
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from ..agents import run_read_agent
 from ..state import Evidence, WorkerInput
+from ..tools import PathEscape, resolve
 
 
 class Finding(BaseModel):
@@ -35,6 +37,38 @@ def label(finding: Finding) -> tuple[str, str]:
     if contradicts:
         return "unclear", f"label contradicted the conclusion (said {finding.claim_is!r})"
     return result, ""
+
+
+_DASH = r"[-\u2010-\u2015]"
+_CITE = re.compile(
+    rf"([\w./-]+\.[A-Za-z]{{1,5}})"                         # a file path with an extension
+    rf"(?::|[`*\s(,]{{1,6}}(?:lines?|L)\s*)"                  # ":" or " (lines "
+    rf"(\d+)(?:\s*{_DASH}\s*(\d+))?")
+
+
+def check_citations(proof: str, repo_path: str) -> tuple[list[tuple[str, int, int]], list[str]]:
+    """Find path:line citations in a proof and check each against the repo.
+
+    Returns (valid as (path, start, end), invalid as the cited text). A citation is valid
+    when the file exists inside the repo and the first line is within it."""
+    root = Path(repo_path).resolve()
+    valid, invalid, seen = [], [], set()
+    for m in _CITE.finditer(proof):
+        path, start = m.group(1).lstrip("./"), int(m.group(2))
+        end = int(m.group(3)) if m.group(3) else start
+        if (path, start, end) in seen:
+            continue
+        seen.add((path, start, end))
+        try:
+            target = resolve(root, path)
+            ok = target.is_file() and 1 <= start <= len(target.read_text(errors="replace").splitlines())
+        except (PathEscape, OSError):
+            ok = False
+        if ok:
+            valid.append((path, start, max(start, end)))
+        else:
+            invalid.append(m.group(0))
+    return valid, invalid
 
 
 SYSTEM = """You settle one claim about a codebase by reading code. You cannot run anything.
