@@ -1,9 +1,10 @@
 """Run the eval cases and score them with plain code.
 
-    uv run python -m evals.run [--profile ollama] [--repeat 3] [--source NAME ...] [--case ID ...]
+    uv run python -m evals.run [--profile ollama] [--repeat 3] [--subset quick]
+                               [--source NAME ...] [--case ID ...]
 
 Sources: click, httpx, fea-bench, nocode-bench, ticketing. A --case id may be a pair
-name, which selects both of its sides.
+name, which selects both of its sides. --subset picks a fixed selection from cases.SUBSETS.
 
 Each case runs on its own clone at the pinned ref, so the source repo is never touched.
 Results append to evals/results/<timestamp>-<profile>.jsonl as each run finishes."""
@@ -18,7 +19,7 @@ from pathlib import Path
 
 import yaml
 
-from .cases import checkout, load_cases
+from .cases import SUBSETS, checkout, load_cases, select
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -73,6 +74,7 @@ def main():
     p.add_argument("--repeat", type=int, default=3)
     p.add_argument("--case", action="append", help="case or pair id; repeat the flag for several")
     p.add_argument("--source", action="append", help="only cases from this source; repeatable")
+    p.add_argument("--subset", choices=sorted(SUBSETS), help="a fixed selection of cases")
     p.add_argument("--features", help='optional steps for this run, e.g. "grounding,docs"; '
                                       '"" for none (default: models.yaml `features:`)')
     a = p.parse_args()
@@ -90,10 +92,12 @@ def main():
         print(notice, flush=True)
 
     cases = load_cases()
+    if a.subset:
+        cases = select(cases, SUBSETS[a.subset])
     if a.source:
         cases = [c for c in cases if c["source"] in a.source]
     if a.case:
-        cases = [c for c in cases if c["id"] in a.case or c.get("pair") in a.case]
+        cases = select(cases, a.case)
     profile = a.profile or yaml.safe_load((ROOT / "models.yaml").read_text())["profile"]
     out = HERE / "results" / f"{datetime.now():%Y%m%d-%H%M%S}-{profile}.jsonl"
     out.parent.mkdir(exist_ok=True)

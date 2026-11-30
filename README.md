@@ -91,9 +91,12 @@ Scores come from plain code. No model judges a result.
 
 ```sh
 uv run python -m evals.verify                       # check every case's label by code search
+uv run python -m evals.run --subset quick --repeat 1 # 12 fixed cases, about 2.5 hours locally
 uv run python -m evals.run --source click           # run one source, 3 repeats per case
 uv run python -m evals.run --profile anthropic --features "grounding,docs"
 ```
+
+The full set takes about 9 hours per repeat on a local model. `--subset quick` runs one pair from each public source plus four ticketing cases, always the same 12, so short runs can be compared. A long run stalls when a laptop sleeps; on macOS prefix the command with `caffeinate -i`.
 
 `evals/cases.yaml` holds 47 cases across five sources:
 

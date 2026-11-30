@@ -10,6 +10,25 @@ ROOT = HERE.parent
 CLONES = ROOT / ".spike" / "eval-repos"
 PATCHES = HERE / "patches"
 
+# Fixed selections of case or pair ids, so repeated short runs compare like with like.
+# quick: one pair from each public source plus four ticketing cases (6 go, 5 no-go,
+# 1 needs-first). About 2.5 hours on a local model, against 9 for the full set.
+SUBSETS = {
+    "quick": [
+        "click-hide-progress", "httpx-zstd", "fea-lark-find-token", "nocode-requests-json-error",
+        "ticketing-two-events", "ticketing-venue-csv", "ticketing-surname-sort",
+        "ticketing-h-seat-traffic-light",
+    ],
+}
+
+
+def select(cases: list[dict], ids: list[str]) -> list[dict]:
+    """Cases whose id or pair name is in `ids`. An id that matches nothing is an error."""
+    known = {c["id"] for c in cases} | {c["pair"] for c in cases if c.get("pair")}
+    if missing := [i for i in ids if i not in known]:
+        raise ValueError(f"No such case or pair: {', '.join(missing)}")
+    return [c for c in cases if c["id"] in ids or c.get("pair") in ids]
+
 
 def load_cases() -> list[dict]:
     """Read cases.yaml. A `pair` entry becomes two cases: one per side."""

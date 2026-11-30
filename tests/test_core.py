@@ -390,3 +390,14 @@ def test_map_repo_retries_once_then_gives_up(monkeypatch, repo):
     with pytest.raises(ValueError, match="still broken"):
         M.map_repo({"hypothesis": "h", "repo_path": str(repo)})
     assert len(calls) == M.ATTEMPTS
+
+
+def test_eval_subsets_name_real_cases():
+    from evals.cases import SUBSETS, load_cases, select
+    cases = load_cases()
+    quick = select(cases, SUBSETS["quick"])
+    assert len(quick) == 12
+    assert {c["source"] for c in quick} == {"click", "httpx", "fea-bench", "nocode-bench", "ticketing"}
+    assert {c["expected_call"] for c in quick} == {"go", "no-go", "needs-first"}
+    with pytest.raises(ValueError, match="nope"):
+        select(cases, ["nope"])
