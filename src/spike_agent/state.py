@@ -2,7 +2,7 @@
 evals work on structured data, not free text."""
 
 import operator
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict
 
 from pydantic import BaseModel, Field
 
@@ -17,6 +17,8 @@ class Claim(BaseModel):
     approved: bool = False
     status: Literal["pending", "done"] = "pending"
     grounding: list[str] = Field(default_factory=list, description="What code search found about names in the claim")
+    doc_ref: str = ""             # path:line of the doc section that raised it (docs feature)
+    doc_decision: bool = False    # "the idea is consistent with documented decision X": flagged, never decides the call
 
 
 class Evidence(BaseModel):
@@ -25,6 +27,7 @@ class Evidence(BaseModel):
     proof: str = Field(description="file:line references, a diff, or test output")
     tokens: int = 0
     seconds: float = 0.0
+    doc_mismatch: str = ""  # where the cited doc and the code disagree (docs feature)
 
 
 class Challenge(BaseModel):
@@ -39,6 +42,8 @@ class Verdict(BaseModel):
     reasons: list[str]
     gaps: list[str]
     next_experiment: str
+    doc_conflicts: list[str] = []   # documented decisions the idea reverses; never change the call
+    doc_mismatches: list[str] = []  # docs and code disagree
 
 
 class SpikeState(TypedDict, total=False):
@@ -62,3 +67,4 @@ class WorkerInput(TypedDict):
     claim: Claim
     repo_path: str
     repo_map: dict
+    docs: NotRequired[list[dict]]

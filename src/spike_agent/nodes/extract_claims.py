@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from ..config import model_for
 from ..state import Claim, SpikeState
+from .collect_docs import docs_block, ref
 
 
 class DraftClaim(BaseModel):
@@ -45,16 +46,55 @@ Include the hidden assumptions the idea depends on, not only what it says outrig
 Mark a claim critical when the idea, as stated, cannot work if the claim fails.
 Quote the source words exactly."""
 
+# Added to SYSTEM only when doc sections are given (docs feature), so a run without docs
+# sends exactly the prompt above.
+DOCS_RULES = """
+
+The project's docs are given below, each section headed by its path:line. Use them:
+- A doc may suggest a claim the code must settle (a convention, where logic lives, what a
+  model is for). Write it as an ordinary claim and set doc_ref to that section's path:line.
+- When the idea goes against a decision the docs record ("no payment provider", "a single
+  event"), add one claim "The idea is consistent with the documented decision that ...",
+  with doc_decision true and doc_ref set. These are shown to the reader as flags and never
+  decide the call, so do not mark them critical.
+Docs may be out of date; never treat them as proof."""
+
+
+class DocDraftClaim(DraftClaim):
+    doc_ref: str = Field("", description="path:line of the doc section this claim comes from, exactly as given; empty if none")
+    doc_decision: bool = Field(False, description="True only for a claim that the idea is consistent with a decision the docs record")
+
+
+class DocDraftClaims(BaseModel):
+    claims: list[DocDraftClaim] = Field(min_length=1, max_length=6)
+
+
+def clean_doc_refs(claims: list[Claim], docs: list[dict]) -> list[Claim]:
+    """Blank any doc_ref that is not one of the sections given, and drop the decision flag
+    from a claim left without one: a flag must point at a real decision."""
+    known = {ref(d) for d in docs}
+    out = []
+    for c in claims:
+        doc_ref = c.doc_ref.strip().strip("[]")
+        if doc_ref not in known:
+            doc_ref = ""
+        out.append(c.model_copy(update={"doc_ref": doc_ref,
+                                        "doc_decision": c.doc_decision and bool(doc_ref)}))
+    return out
+
 
 def extract_claims(state: SpikeState) -> dict:
-    llm = model_for("extract_claims").with_structured_output(DraftClaims, method="json_schema")
-    out: DraftClaims = llm.invoke([
-        ("system", SYSTEM),
+    docs = state.get("docs") or []
+    schema = DocDraftClaims if docs else DraftClaims
+    llm = model_for("extract_claims").with_structured_output(schema, method="json_schema")
+    out = llm.invoke([
+        ("system", SYSTEM + (DOCS_RULES if docs else "")),
         ("user", f"Idea:\n{state['hypothesis']}\n\n"
-                 f"Repo map:\n{json.dumps(state['repo_map'], indent=1)}"),
+                 f"Repo map:\n{json.dumps(state['repo_map'], indent=1)}" + docs_block(docs)),
     ])
     claims = [
-        Claim(id=f"c{i}", text=d.text, source=d.source, critical=d.critical)
+        Claim(id=f"c{i}", text=d.text, source=d.source, critical=d.critical,
+              doc_ref=getattr(d, "doc_ref", ""), doc_decision=getattr(d, "doc_decision", False))
         for i, d in enumerate(out.claims, 1)
     ]
-    return {"claims": claims}
+    return {"claims": clean_doc_refs(claims, docs) if docs else claims}

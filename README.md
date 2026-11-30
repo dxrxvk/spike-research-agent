@@ -63,7 +63,7 @@ The target repo needs at least one commit. At the approval step, press Enter to 
 | Feature | Adds | What it does |
 |---|---|---|
 | `grounding` | `index_repo`, `ground_claims` | Builds an index of every Python class, function and field, then notes on each claim where the names it uses are defined, or that they appear nowhere |
-| `docs` | `collect_docs` | Collects the README and other `.md`/`.rst` sections that share words with the idea. Collected only for now; later steps will read them |
+| `docs` | `collect_docs` | Collects the README and other `.md`/`.rst` sections that share words with the idea (no model call). `extract_claims`, `plan_checks` and `read_check` then see them: docs can raise claims, but the code settles them. An idea that goes against a documented decision is flagged ("reverses a documented decision", "docs and code disagree") and never changes the call |
 
 Turn them on for one run with `SPIKE_FEATURES="grounding,docs"`.
 

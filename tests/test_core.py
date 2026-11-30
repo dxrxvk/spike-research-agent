@@ -411,8 +411,9 @@ def test_eval_details_keep_claims_and_proof():
               "evidence": [Evidence(claim_id="c1", result="fails", proof="a.py:1 shows it")]}
     d = details(case, 2, values, None)
     assert d["claims"][0] == {"id": "c1", "text": "t", "critical": True, "approved": False,
-                              "plan": "", "grounding": ["note"]}
-    assert d["evidence"] == [{"claim_id": "c1", "result": "fails", "proof": "a.py:1 shows it"}]
+                              "plan": "", "grounding": ["note"], "doc_ref": "", "doc_decision": False}
+    assert d["evidence"] == [{"claim_id": "c1", "result": "fails", "proof": "a.py:1 shows it",
+                              "doc_mismatch": ""}]
     assert d["verdict"] is None and d["repeat"] == 2
     assert details(case, 1, {}, "boom")["claims"] == []  # a run that crashed before any claims
 
@@ -453,3 +454,97 @@ def test_eval_resume_skips_finished_runs(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, "argv", ["evals.run", "--profile", "anthropic", "--resume", str(out)])
     with pytest.raises(SystemExit, match="not"):
         R.main()
+
+
+# docs: doc claims, flags and mismatches -------------------------------------
+
+class FakeLLM:
+    """Stands in for model_for(node): records the schema and messages, returns `reply`."""
+
+    def __init__(self, reply):
+        self.reply, self.schema, self.messages = reply, None, None
+
+    def with_structured_output(self, schema, **_):
+        self.schema = schema
+        return self
+
+    def invoke(self, messages):
+        self.messages = messages
+        return self.reply(self.schema) if callable(self.reply) else self.reply
+
+
+DOCS = [{"path": "README.md", "line": 3, "heading": "Design decisions", "text": "A single event only.\n"}]
+
+
+def test_extract_claims_without_docs_sends_todays_prompt(monkeypatch):
+    from spike_agent.nodes import extract_claims as E
+    fake = FakeLLM(E.DraftClaims(claims=[E.DraftClaim(text="t", source="s", critical=True)]))
+    monkeypatch.setattr(E, "model_for", lambda node: fake)
+    out = E.extract_claims({"hypothesis": "h", "repo_map": {"stack": "py"}})
+    assert fake.schema is E.DraftClaims and fake.messages[0] == ("system", E.SYSTEM)
+    assert fake.messages[1][1] == 'Idea:\nh\n\nRepo map:\n{\n "stack": "py"\n}'
+    assert out["claims"][0].doc_ref == "" and not out["claims"][0].doc_decision
+
+
+def test_extract_claims_with_docs_keeps_only_real_refs(monkeypatch):
+    from spike_agent.nodes import extract_claims as E
+    reply = E.DocDraftClaims(claims=[
+        E.DocDraftClaim(text="ok", source="s", critical=False, doc_ref="[README.md:3]", doc_decision=True),
+        E.DocDraftClaim(text="made up", source="s", critical=False, doc_ref="NOTES.md:9", doc_decision=True),
+        E.DocDraftClaim(text="plain", source="s", critical=True),
+    ])
+    fake = FakeLLM(reply)
+    monkeypatch.setattr(E, "model_for", lambda node: fake)
+    claims = E.extract_claims({"hypothesis": "h", "repo_map": {}, "docs": DOCS})["claims"]
+    assert fake.schema is E.DocDraftClaims and fake.messages[0][1].endswith(E.DOCS_RULES)
+    assert "[README.md:3] Design decisions\nA single event only." in fake.messages[1][1]
+    assert [(c.doc_ref, c.doc_decision) for c in claims] == [("README.md:3", True), ("", False), ("", False)]
+
+
+def test_plan_checks_adds_conventions_only_with_docs(monkeypatch):
+    from spike_agent.nodes import plan_checks as P
+    fake = FakeLLM(P.CheckPlans(plans=[]))
+    monkeypatch.setattr(P, "model_for", lambda node: fake)
+    state = {"claims": [claim(1, approved=False)], "repo_map": {}}
+    P.plan_checks(state)
+    assert "Project conventions" not in fake.messages[1][1]
+    P.plan_checks(state | {"docs": DOCS})
+    assert "Project conventions" in fake.messages[1][1] and "[README.md:3]" in fake.messages[1][1]
+
+
+def test_read_check_compares_with_the_doc_only_for_doc_claims(monkeypatch):
+    from spike_agent.nodes import read_check as RC
+    seen = []
+
+    def fake_agent(node, repo_path, system, task, schema, max_tool_calls):
+        seen.append((schema, task))
+        extra = {"doc_mismatch": " Booking has an event field "} if schema is RC.DocFinding else {}
+        return schema(proof="a.py:1", conclusion="The claim is true.", claim_is="true", **extra), 5, 1.0
+
+    monkeypatch.setattr(RC, "run_read_agent", fake_agent)
+    plain = RC.read_check({"claim": claim(1), "repo_path": "/r", "repo_map": {}, "docs": DOCS})
+    assert seen[-1][0] is RC.Finding and "doc section" not in seen[-1][1]
+    assert plain["evidence"][0].doc_mismatch == ""
+    doc = RC.read_check({"claim": claim(2, doc_ref="README.md:3"), "repo_path": "/r", "repo_map": {},
+                         "docs": DOCS})
+    assert seen[-1][0] is RC.DocFinding and "A single event only." in seen[-1][1]
+    assert doc["evidence"][0].doc_mismatch == "Booking has an event field"
+
+
+def test_doc_decisions_flag_but_never_change_the_call():
+    from spike_agent.nodes.verdict import doc_flags
+    claims = [claim(1, critical=True), claim(2, doc_decision=True, doc_ref="README.md:3")]
+    evidence = [ev(1, "holds"), ev(2, "fails"),
+                Evidence(claim_id="c1", result="holds", proof="x.py:1", doc_mismatch="docs say one event")]
+    assert make_call(claims, evidence) == "go"
+    conflicts, mismatches = doc_flags(claims, evidence)
+    assert conflicts == ["reverses a documented decision: t (README.md:3)"]
+    assert mismatches == ["docs and code disagree: docs say one event (c1)"]
+    assert doc_flags([claim(2, doc_decision=True, doc_ref="README.md:3")], [ev(2, "holds")]) == ([], [])
+
+
+def test_dispatch_passes_docs_only_when_collected():
+    sends = G.dispatch({"claims": [claim(1)], "repo_path": "/r"})
+    assert "docs" not in sends[0].arg
+    sends = G.dispatch({"claims": [claim(1)], "repo_path": "/r", "docs": DOCS})
+    assert sends[0].arg["docs"] == DOCS

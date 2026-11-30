@@ -8,16 +8,28 @@ from .merge import consolidate
 def make_call(claims: list[Claim], evidence: list[Evidence]) -> str:
     """The call is a rule, so the exact-match eval measures evidence, not model mood.
 
-    An approved claim with no evidence counts as unclear. Unapproved claims are ignored.
+    An approved claim with no evidence counts as unclear. Unapproved claims are ignored, and
+    so are doc-decision claims: those are flags for the reader (see doc_flags).
     """
     by_claim = consolidate(evidence)
-    checked = [c for c in claims if c.approved]
+    checked = [c for c in claims if c.approved and not c.doc_decision]
     results = {c.id: by_claim.get(c.id, "unclear") for c in checked}
     if any(results[c.id] == "fails" and c.critical for c in checked):
         return "no-go"
     if any(r in ("fails", "unclear") for r in results.values()):
         return "needs-first"
     return "go"
+
+
+def doc_flags(claims: list[Claim], evidence: list[Evidence]) -> tuple[list[str], list[str]]:
+    """(documented decisions the idea reverses, places where docs and code disagree)."""
+    by_claim = consolidate(evidence)
+    conflicts = [f"reverses a documented decision: {c.text} ({c.doc_ref})"
+                 for c in claims if c.doc_decision and by_claim.get(c.id) == "fails"]
+    refs = {c.id: c.doc_ref for c in claims}
+    mismatches = [f"docs and code disagree: {e.doc_mismatch} ({refs.get(e.claim_id) or e.claim_id})"
+                  for e in evidence if e.doc_mismatch]
+    return conflicts, mismatches
 
 
 class WriteUp(BaseModel):
@@ -39,9 +51,13 @@ def verdict(state: SpikeState) -> dict:
     for c in claims:
         ev = [e for e in evidence if e.claim_id == c.id]
         lines.append(f"[{c.id}] {'CRITICAL ' if c.critical else ''}{c.text}"
-                     + ("" if c.approved else " (not approved, not checked)"))
+                     + ("" if c.approved else " (not approved, not checked)")
+                     + (" (documented-decision flag: shown to the reader, not part of the call)"
+                        if c.doc_decision else ""))
         lines += [f"    {e.result}: {e.proof}" for e in ev] or ["    no evidence"]
     llm = model_for("verdict").with_structured_output(WriteUp, method="json_schema")
     w: WriteUp = llm.invoke([("system", SYSTEM), ("user", "\n".join(lines))])
+    conflicts, mismatches = doc_flags(claims, evidence)
     return {"verdict": Verdict(call=call, reasons=w.reasons, gaps=w.gaps,
-                               next_experiment=w.next_experiment)}
+                               next_experiment=w.next_experiment,
+                               doc_conflicts=conflicts, doc_mismatches=mismatches)}

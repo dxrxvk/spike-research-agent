@@ -19,6 +19,11 @@ class Finding(BaseModel):
         description="Must match the conclusion: true if the lines prove the claim as worded, false if they disprove it")
 
 
+class DocFinding(Finding):
+    # Last, so the label is still chosen from the proof before the doc is compared.
+    doc_mismatch: str = Field("", description="If the code contradicts the doc section the claim came from, say how in one sentence; else empty")
+
+
 RESULT = {"true": "holds", "false": "fails", "not settled": "unclear"}
 
 _SAYS_TRUE = re.compile(r"\bis true\b|\bclaim (holds|is confirmed|is correct)\b|\bconfirm(s|ed|ing)? the claim\b", re.I)
@@ -81,13 +86,21 @@ reading can't decide it (say what would: a test run, a diff, a live service). Do
 
 def read_check(payload: WorkerInput) -> dict:
     claim = payload["claim"]
-    from .ground_claims import notes_block  # local import: ground_claims imports this module
+    from .collect_docs import ref  # local imports: ground_claims imports this module
+    from .ground_claims import notes_block
     task = (f"Claim {claim.id}: {claim.text}{notes_block(claim)}\n\nPlan: {claim.plan}\n\n"
             f"Repo map:\n{json.dumps(payload['repo_map'], indent=1)}")
+    section = next((d for d in payload.get("docs") or [] if ref(d) == claim.doc_ref), None)
+    if section:
+        task += (f"\n\nThis claim comes from the doc section {claim.doc_ref} ({section['heading']}):\n"
+                 f"{section['text'].strip()}\n\nThe doc may be out of date. Settle the claim from "
+                 "the code, and if the code contradicts the doc, say how in doc_mismatch.")
     finding, tokens, seconds = run_read_agent(
-        "read_check", payload["repo_path"], SYSTEM, task, Finding, max_tool_calls=15
+        "read_check", payload["repo_path"], SYSTEM, task, DocFinding if section else Finding,
+        max_tool_calls=15,
     )
     result, flag = label(finding)
     proof = f"{finding.proof}\n\nConclusion: {finding.conclusion}" + (f" [{flag}]" if flag else "")
     return {"evidence": [Evidence(claim_id=claim.id, result=result,
-                                  proof=proof, tokens=tokens, seconds=seconds)]}
+                                  proof=proof, tokens=tokens, seconds=seconds,
+                                  doc_mismatch=getattr(finding, "doc_mismatch", "").strip())]}

@@ -124,3 +124,16 @@ def select(found: list[dict], hypothesis: str) -> list[dict]:
 
 def collect_docs(state: SpikeState) -> dict:
     return {"docs": select(all_sections(state["repo_path"]), state["hypothesis"])}
+
+
+def ref(section: dict) -> str:
+    return f"{section['path']}:{section['line']}"
+
+
+def docs_block(docs: list[dict], title: str = "Project docs") -> str:
+    """Doc sections for a prompt, each headed by its path:line so it can be cited."""
+    if not docs:
+        return ""
+    parts = [f"[{ref(d)}] {d['heading']}\n{d['text'].strip()}" for d in docs]
+    return (f"\n\n{title} (statements of intent that may be out of date; the code settles "
+            "any disagreement):\n\n" + "\n\n".join(parts))

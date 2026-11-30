@@ -66,6 +66,8 @@ def run_case(case: dict, repo: Path, repeat: int = 1) -> tuple[dict, dict]:
     row = score(case, repo, verdict.call if verdict else None, values.get("evidence", []))
     row.update(case=case["id"], source=case["source"], expected=case["expected_call"], error=error,
                claims=len(values.get("claims", [])), map_attempts=values.get("map_attempts"),
+               doc_conflicts=len(verdict.doc_conflicts) if verdict else 0,
+               doc_mismatches=len(verdict.doc_mismatches) if verdict else 0,
                seconds=round(time.monotonic() - t0, 1))
     return row, details(case, repeat, values, error)
 
@@ -77,10 +79,12 @@ def details(case: dict, repeat: int, values: dict, error: str | None) -> dict:
         "case": case["id"], "repeat": repeat, "expected": case["expected_call"],
         "hypothesis": case["hypothesis"], "error": error,
         "repo_map": values.get("repo_map"),
-        "claims": [c.model_dump(include={"id", "text", "critical", "approved", "plan", "grounding"})
+        "claims": [c.model_dump(include={"id", "text", "critical", "approved", "plan", "grounding",
+                                         "doc_ref", "doc_decision"})
                    for c in values.get("claims", [])],
-        "evidence": [e.model_dump(include={"claim_id", "result", "proof"})
+        "evidence": [e.model_dump(include={"claim_id", "result", "proof", "doc_mismatch"})
                      for e in values.get("evidence", [])],
+        "docs": [f"{d['path']}:{d['line']} {d['heading']}" for d in values.get("docs") or []],
         "verdict": verdict.model_dump() if verdict else None,
     }
 

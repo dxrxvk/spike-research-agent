@@ -72,6 +72,9 @@ def _print(values: dict):
     print("\nReasons:", *[f"  - {r}" for r in v.reasons], sep="\n")
     print("\nGaps:", *[f"  - {g}" for g in v.gaps], sep="\n")
     print(f"\nCheapest next experiment: {v.next_experiment}")
+    if v.doc_conflicts or v.doc_mismatches:
+        print("\nFlags (shown for you to judge; they do not change the call):",
+              *[f"  - {f}" for f in v.doc_conflicts + v.doc_mismatches], sep="\n")
     print("\nEvidence:")
     for e in values.get("evidence", []):
         print(f"  [{e.claim_id}] {e.result} ({e.tokens} tok, {e.seconds:.0f}s)\n      {e.proof}")

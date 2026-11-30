@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from ..config import model_for
 from ..state import SpikeState
+from .collect_docs import docs_block
 from .ground_claims import notes_block
 
 # Week 1 is read-only: the planner may say a claim needs a spike, but it is checked by
@@ -37,7 +38,8 @@ def plan_checks(state: SpikeState) -> dict:
     out: CheckPlans = llm.invoke([
         ("system", SYSTEM),
         ("user", "Claims:\n" + "\n".join(f"{c.id}: {c.text}{notes_block(c)}" for c in pending)
-                 + f"\n\nRepo map:\n{json.dumps(state['repo_map'], indent=1)}"),
+                 + f"\n\nRepo map:\n{json.dumps(state['repo_map'], indent=1)}"
+                 + docs_block(state.get("docs") or [], "Project conventions")),
     ])
     by_id = {p.claim_id: p for p in out.plans}
     claims = []

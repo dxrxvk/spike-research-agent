@@ -37,8 +37,9 @@ def dispatch(state: SpikeState):
     pending = [c for c in state["claims"] if c.approved and c.status == "pending"]
     if not pending:
         return "verdict"
+    extra = {"docs": state["docs"]} if state.get("docs") else {}
     return [Send(WORKERS[c.check], {"claim": c, "repo_path": state["repo_path"],
-                                    "repo_map": state.get("repo_map", {})})
+                                    "repo_map": state.get("repo_map", {}), **extra})
             for c in pending]
 
 
