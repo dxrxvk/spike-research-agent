@@ -22,7 +22,7 @@ DB = ROOT / ".spike" / "checkpoints.sqlite"
 # State models that checkpoints may contain. LangGraph will refuse to load unlisted types,
 # which would break `spike resume`. Add any new model stored in SpikeState here.
 CHECKPOINT_TYPES = [("spike_agent.state", n)
-                    for n in ("Claim", "Evidence", "Challenge", "Verdict", "Suggestion")]
+                    for n in ("Claim", "Evidence", "Challenge", "Verdict", "Suggestion", "Alternative")]
 
 
 def _graph():
@@ -83,8 +83,21 @@ def _print(values: dict):
         if s.dropped:
             print(f"  ({s.dropped} uncited item(s) dropped)")
     print("\nEvidence:")
-    for e in values.get("evidence", []):
-        print(f"  [{e.claim_id}] {e.result} ({e.tokens} tok, {e.seconds:.0f}s)\n      {e.proof}")
+    _evidence(values.get("evidence", []))
+    if alt := values.get("alternative"):
+        status = f"checked: {alt.call.upper()}" if alt.call else "untested"
+        print(f"\nAlternative ({status}):\n  goal{' (inferred)' if alt.goal_inferred else ''}: {alt.goal}"
+              f"\n  idea: {alt.idea}", *[f"  why: {w}" for w in alt.why], sep="\n")
+        if alt.claims:
+            print("  claims:", *[f"    [{c.id}] {'CRITICAL ' if c.critical else ''}{c.text}"
+                                 for c in alt.claims], sep="\n")
+            print("  evidence:")
+            _evidence(alt.evidence, indent="    ")
+
+
+def _evidence(evidence, indent: str = "  "):
+    for e in evidence:
+        print(f"{indent}[{e.claim_id}] {e.result} ({e.tokens} tok, {e.seconds:.0f}s)\n{indent}    {e.proof}")
 
 
 def main(argv: list[str] | None = None):
@@ -94,6 +107,7 @@ def main(argv: list[str] | None = None):
     r.add_argument("--repo", required=True)
     r.add_argument("hypothesis", nargs="?", help="one line; omit and use --rfc for a file")
     r.add_argument("--rfc", type=Path, help="markdown file with the RFC or plan")
+    r.add_argument("--goal", help="what the idea is for; guides the alternative (else inferred)")
     s = sub.add_parser("resume")
     s.add_argument("thread_id")
     a = p.parse_args(argv)
@@ -108,7 +122,7 @@ def main(argv: list[str] | None = None):
         tid = str(uuid.uuid4())
         print(f"thread {tid}")
         _drive(graph, run_config(tid, repo=Path(a.repo).expanduser().resolve().name),
-               {"hypothesis": hyp, "repo_path": a.repo})
+               {"hypothesis": hyp, "repo_path": a.repo, **({"goal": a.goal} if a.goal else {})})
     else:
         _drive(graph, run_config(a.thread_id, resumed=True), None)
 

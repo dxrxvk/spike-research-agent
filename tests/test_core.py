@@ -580,3 +580,122 @@ def test_graph_tail_follows_the_switches(monkeypatch):
     edges = {(e.source, e.target) for e in G.build().get_graph().edges}
     assert ("verdict", "suggest") in edges and ("suggest", "__end__") in edges
     assert ("verdict", "__end__") not in edges
+    monkeypatch.setenv("SPIKE_FEATURES", "suggestion,alternative=check")
+    edges = {(e.source, e.target) for e in G.build().get_graph().edges}
+    assert {("verdict", "suggest"), ("suggest", "alternative"), ("alternative", "__end__")} <= edges
+
+
+# alternative ----------------------------------------------------------------
+
+def _alt_state(repo, call):
+    from spike_agent.state import Verdict
+    return {"hypothesis": "Sell tickets for a second event", "repo_path": str(repo),
+            "repo_map": {"stack": "py"}, "claims": [claim(1, critical=True)],
+            "evidence": [ev(1, "fails")],
+            "verdict": Verdict(call=call, reasons=[], gaps=[], next_experiment="")}
+
+
+def test_alternative_is_skipped_on_go_or_when_off(monkeypatch, repo):
+    from spike_agent.nodes import alternative as A
+    monkeypatch.setattr(A, "model_for", lambda node: pytest.fail("no model call expected"))
+    monkeypatch.setenv("SPIKE_FEATURES", "alternative=propose")
+    assert A.alternative(_alt_state(repo, "go")) == {}
+    monkeypatch.setenv("SPIKE_FEATURES", "")
+    assert A.alternative(_alt_state(repo, "no-go")) == {}
+
+
+def test_alternative_propose_is_untested_and_cited(monkeypatch, repo):
+    from spike_agent.nodes import alternative as A
+    fake = FakeLLM(A.Proposal(goal="inferred goal", idea="Run a second copy for the other event",
+                              why=["Guest is per deployment (app/models.py:1)", "simpler"]))
+    monkeypatch.setattr(A, "model_for", lambda node: fake)
+    monkeypatch.setattr(A, "check_idea", lambda *a: pytest.fail("propose must not check"))
+    monkeypatch.setenv("SPIKE_FEATURES", "alternative=propose")
+    alt = A.alternative(_alt_state(repo, "no-go"))["alternative"]
+    assert (alt.goal, alt.goal_inferred, alt.call) == ("inferred goal", True, None)
+    assert alt.why == ["Guest is per deployment (app/models.py:1)"] and alt.dropped == 1
+    assert not fake.messages[1][1].startswith("Goal:")
+
+    alt = A.alternative(_alt_state(repo, "no-go") | {"goal": "two events in one year"})["alternative"]
+    assert (alt.goal, alt.goal_inferred) == ("two events in one year", False)
+    assert fake.messages[1][1].startswith("Goal: two events in one year")
+
+
+def test_alternative_check_runs_the_steps_once_without_touching_the_run(monkeypatch, repo):
+    from spike_agent.nodes import alternative as A
+    fake = FakeLLM(A.Proposal(goal="g", idea="Second deployment", why=[]))
+    monkeypatch.setattr(A, "model_for", lambda node: fake)
+    seen = {}
+
+    def fake_extract(s):
+        seen["hypothesis"], seen["map"], seen["docs"] = s["hypothesis"], s["repo_map"], s.get("docs")
+        return {"claims": [claim(1, critical=True, approved=False), claim(2, approved=False)]}
+
+    checked = []
+    monkeypatch.setattr(A, "extract_claims", fake_extract)
+    monkeypatch.setattr(A, "ground_claims", lambda s: pytest.fail("no index, so no grounding"))
+    monkeypatch.setattr(A, "plan_checks", lambda s: {})
+    monkeypatch.setattr(A, "read_check", lambda p: checked.append(p) or {"evidence": [
+        Evidence(claim_id=p["claim"].id, result="holds", proof="app/models.py:1")]})
+    monkeypatch.setenv("SPIKE_FEATURES", "alternative=check")
+    state = _alt_state(repo, "no-go") | {"docs": DOCS}
+    out = A.alternative(state)
+    alt = out["alternative"]
+    assert seen == {"hypothesis": "Second deployment", "map": {"stack": "py"}, "docs": DOCS}
+    assert [p["claim"].id for p in checked] == ["c1", "c2"] and all(p["claim"].approved for p in checked)
+    assert checked[0]["docs"] == DOCS
+    assert alt.call == "go" and [e.claim_id for e in alt.evidence] == ["c1", "c2"]
+    assert set(out) == {"alternative"}               # the run's own evidence and claims are untouched
+    assert state["evidence"] == [ev(1, "fails")]
+
+
+def test_graph_with_every_switch_on_checkpoints_and_prints(monkeypatch, repo, tmp_path, capsys):
+    import subprocess
+
+    from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+
+    from spike_agent import cli
+    from spike_agent.nodes import alternative as A
+    from spike_agent.nodes import index_repo as index_module
+    from spike_agent.state import Alternative, Suggestion, Verdict
+    (repo / "README.md").write_text("# Design decisions\n\nA single event only.\n")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.email=a@b", "-c", "user.name=t",
+                    "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    monkeypatch.setenv("SPIKE_FEATURES", "grounding,docs,suggestion,alternative=propose")
+    monkeypatch.setattr(index_module, "CACHE", tmp_path / "maps")
+    monkeypatch.setattr(G, "map_repo", lambda s: {"repo_map": {"stack": "test"}})
+    monkeypatch.setattr(G, "extract_claims", lambda s: {"claims": [
+        claim(1, critical=True, approved=False),
+        claim(2, approved=False, doc_decision=True, doc_ref="README.md:1")]})
+    monkeypatch.setattr(G, "plan_checks", lambda s: {})
+    monkeypatch.setattr(G, "read_check", lambda p: {"evidence": [ev(int(p["claim"].id[1:]), "fails")]})
+    monkeypatch.setattr(G, "verdict", lambda s: {"verdict": Verdict(
+        call=make_call(s["claims"], s["evidence"]), reasons=["r"], gaps=[], next_experiment="n",
+        doc_conflicts=["reverses a documented decision: t (README.md:1)"])})
+    monkeypatch.setattr(G, "suggest", lambda s: {"suggestion": Suggestion(
+        blockers=["b (app/models.py:1)"], next_step="s", dropped=1)})
+    monkeypatch.setattr(A, "model_for", lambda node: FakeLLM(A.Proposal(goal="g", idea="i", why=[])))
+
+    serde = JsonPlusSerializer(allowed_msgpack_modules=cli.CHECKPOINT_TYPES)
+    g = G.build(checkpointer=InMemorySaver(serde=serde))
+    cfg = {"configurable": {"thread_id": "t"}}
+    g.invoke({"hypothesis": "Sell tickets for a second event", "repo_path": str(repo)}, cfg)
+    g.invoke(Command(resume={"approve": "all"}), cfg)
+    values = g.get_state(cfg).values
+    assert values["verdict"].call == "no-go"         # c1 decides it; the failed doc decision only flags
+    assert isinstance(values["suggestion"], Suggestion) and isinstance(values["alternative"], Alternative)
+    assert values["alternative"].call is None
+
+    cli._print(values)
+    out = capsys.readouterr().out
+    assert "reverses a documented decision" in out and "blocker: b (app/models.py:1)" in out
+    assert "Alternative (untested)" in out and "goal (inferred): g" in out
+
+
+def test_old_verdicts_and_claims_load_with_doc_defaults():
+    from spike_agent.state import Verdict
+    v = Verdict.model_validate({"call": "go", "reasons": [], "gaps": [], "next_experiment": ""})
+    assert v.doc_conflicts == [] and v.doc_mismatches == []
+    c = Claim.model_validate({"id": "c1", "text": "t", "source": "s", "critical": False})
+    assert c.doc_ref == "" and c.doc_decision is False

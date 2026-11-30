@@ -11,6 +11,7 @@ features:
   grounding: false   # symbol index + notes on what each claim names (index_repo, ground_claims)
   docs: false        # doc sections steer claims and plans; reversed decisions are flagged
   suggestion: false  # cited advice after the verdict (suggest; one model call)
+  alternative: off   # off | propose | check: one other idea when the call isn't go; check runs it too
 
 profiles:
   anthropic:
@@ -22,6 +23,7 @@ profiles:
     red_team:        {provider: anthropic, model: claude-sonnet-5-5, effort: high}     # week 2
     verdict:         {provider: anthropic, model: claude-haiku-5-5,  effort: medium}
     suggest:         {provider: anthropic, model: claude-sonnet-5-5, effort: medium}   # suggestion feature
+    alternative:     {provider: anthropic, model: claude-sonnet-5-5, effort: high}     # alternative feature
     judge:           {provider: anthropic, model: claude-sonnet-5-5, effort: medium}   # eval gap_quality scorer
 
   ollama:
@@ -33,4 +35,5 @@ profiles:
     red_team:        {provider: ollama, model: gpt-oss:20b, effort: high}
     verdict:         {provider: ollama, model: gpt-oss:20b, effort: medium}
     suggest:         {provider: ollama, model: gpt-oss:20b, effort: medium}
+    alternative:     {provider: ollama, model: gpt-oss:20b, effort: high}
     judge:           {provider: ollama, model: gpt-oss:20b, effort: medium}

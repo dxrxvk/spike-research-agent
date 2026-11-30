@@ -55,6 +55,20 @@ class Suggestion(BaseModel):
     dropped: int = 0  # items removed for lacking a valid citation
 
 
+class Alternative(BaseModel):
+    """One other idea toward the same goal, offered when the call isn't go (alternative
+    feature). `call` is None when it was only proposed; with alternative=check it is the
+    call from checking it the same way as the original idea."""
+    goal: str
+    goal_inferred: bool  # True when no --goal was given and the model stated it
+    idea: str
+    why: list[str] = []
+    dropped: int = 0     # uncited reasons removed
+    call: Literal["go", "no-go", "needs-first"] | None = None
+    claims: list[Claim] = []
+    evidence: list[Evidence] = []
+
+
 class SpikeState(TypedDict, total=False):
     hypothesis: str
     repo_path: str
@@ -69,6 +83,8 @@ class SpikeState(TypedDict, total=False):
     round: int
     verdict: Verdict | None
     suggestion: Suggestion
+    goal: str  # what the idea is for, if the user said (spike run --goal)
+    alternative: Alternative
 
 
 class WorkerInput(TypedDict):

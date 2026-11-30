@@ -5,6 +5,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
 from .config import feature
+from .nodes.alternative import alternative
 from .nodes.approve import approve_plan
 from .nodes.collect_docs import collect_docs
 from .nodes.extract_claims import extract_claims
@@ -60,6 +61,8 @@ def build(checkpointer=None, store=None):
     tail = [("verdict", verdict)]
     if feature("suggestion"):
         tail.append(("suggest", suggest))
+    if feature("alternative"):
+        tail.append(("alternative", alternative))
 
     b = StateGraph(SpikeState)
     for name, fn in [*chain, ("read_check", safe(read_check)),
