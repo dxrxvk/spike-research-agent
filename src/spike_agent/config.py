@@ -16,7 +16,7 @@ MAX_TOKENS = 16000
 OLLAMA_CONTEXT = 65536
 
 
-FEATURES = {"grounding", "docs"}  # optional graph steps; see models.yaml `features:`
+FEATURES = {"grounding", "docs", "suggestion", "alternative"}  # optional graph steps; see models.yaml `features:`
 
 
 @cache

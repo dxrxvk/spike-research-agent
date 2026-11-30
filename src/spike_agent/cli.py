@@ -21,7 +21,8 @@ DB = ROOT / ".spike" / "checkpoints.sqlite"
 
 # State models that checkpoints may contain. LangGraph will refuse to load unlisted types,
 # which would break `spike resume`. Add any new model stored in SpikeState here.
-CHECKPOINT_TYPES = [("spike_agent.state", n) for n in ("Claim", "Evidence", "Challenge", "Verdict")]
+CHECKPOINT_TYPES = [("spike_agent.state", n)
+                    for n in ("Claim", "Evidence", "Challenge", "Verdict", "Suggestion")]
 
 
 def _graph():
@@ -75,6 +76,12 @@ def _print(values: dict):
     if v.doc_conflicts or v.doc_mismatches:
         print("\nFlags (shown for you to judge; they do not change the call):",
               *[f"  - {f}" for f in v.doc_conflicts + v.doc_mismatches], sep="\n")
+    if s := values.get("suggestion"):
+        print("\nSuggestion (advice; every item cites code or docs):")
+        print(*[f"  blocker: {b}" for b in s.blockers], *[f"  approach: {a}" for a in s.approach],
+              f"  next step: {s.next_step}", sep="\n")
+        if s.dropped:
+            print(f"  ({s.dropped} uncited item(s) dropped)")
     print("\nEvidence:")
     for e in values.get("evidence", []):
         print(f"  [{e.claim_id}] {e.result} ({e.tokens} tok, {e.seconds:.0f}s)\n      {e.proof}")

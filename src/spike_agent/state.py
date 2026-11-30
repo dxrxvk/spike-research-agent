@@ -46,6 +46,15 @@ class Verdict(BaseModel):
     doc_mismatches: list[str] = []  # docs and code disagree
 
 
+class Suggestion(BaseModel):
+    """Advice after the verdict (suggestion feature). Every item cites code or a doc
+    section; uncited items are dropped by code. The call never reads this."""
+    blockers: list[str] = []
+    approach: list[str] = []
+    next_step: str = ""
+    dropped: int = 0  # items removed for lacking a valid citation
+
+
 class SpikeState(TypedDict, total=False):
     hypothesis: str
     repo_path: str
@@ -59,6 +68,7 @@ class SpikeState(TypedDict, total=False):
     challenges: list[Challenge]
     round: int
     verdict: Verdict | None
+    suggestion: Suggestion
 
 
 class WorkerInput(TypedDict):

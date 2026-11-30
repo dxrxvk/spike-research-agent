@@ -5,11 +5,12 @@
 # Ollama: one model for every node, so it stays loaded instead of swapping.
 profile: ollama
 
-# Optional graph steps, all plain code (no model). Off until the evals show they help.
-# Override for one run with SPIKE_FEATURES="grounding,docs" (or "" for none).
+# Optional graph steps. Off until the evals show they help.
+# Override for one run with SPIKE_FEATURES="grounding,docs,suggestion" (or "" for none).
 features:
   grounding: false   # symbol index + notes on what each claim names (index_repo, ground_claims)
-  docs: false        # collect the doc sections that bear on the idea (collect_docs)
+  docs: false        # doc sections steer claims and plans; reversed decisions are flagged
+  suggestion: false  # cited advice after the verdict (suggest; one model call)
 
 profiles:
   anthropic:
@@ -20,6 +21,7 @@ profiles:
     spike:           {provider: anthropic, model: claude-sonnet-5-5, effort: high}     # week 2
     red_team:        {provider: anthropic, model: claude-sonnet-5-5, effort: high}     # week 2
     verdict:         {provider: anthropic, model: claude-haiku-5-5,  effort: medium}
+    suggest:         {provider: anthropic, model: claude-sonnet-5-5, effort: medium}   # suggestion feature
     judge:           {provider: anthropic, model: claude-sonnet-5-5, effort: medium}   # eval gap_quality scorer
 
   ollama:
@@ -30,4 +32,5 @@ profiles:
     spike:           {provider: ollama, model: gpt-oss:20b, effort: high}
     red_team:        {provider: ollama, model: gpt-oss:20b, effort: high}
     verdict:         {provider: ollama, model: gpt-oss:20b, effort: medium}
+    suggest:         {provider: ollama, model: gpt-oss:20b, effort: medium}
     judge:           {provider: ollama, model: gpt-oss:20b, effort: medium}

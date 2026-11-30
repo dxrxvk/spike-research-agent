@@ -15,6 +15,7 @@ from .nodes.map_repo import map_repo
 from .nodes.merge import merge_evidence
 from .nodes.plan_checks import plan_checks
 from .nodes.read_check import read_check
+from .nodes.suggest import suggest
 from .nodes.verdict import verdict
 from .state import Evidence, SpikeState
 
@@ -56,9 +57,13 @@ def build(checkpointer=None, store=None):
         chain.append(("ground_claims", ground_claims))
     chain += [("plan_checks", plan_checks), ("approve_plan", approve_plan)]
 
+    tail = [("verdict", verdict)]
+    if feature("suggestion"):
+        tail.append(("suggest", suggest))
+
     b = StateGraph(SpikeState)
     for name, fn in [*chain, ("read_check", safe(read_check)),
-                     ("merge_evidence", merge_evidence), ("verdict", verdict)]:
+                     ("merge_evidence", merge_evidence), *tail]:
         b.add_node(name, fn)
     b.add_edge(START, chain[0][0])
     for (a, _), (nxt, _) in zip(chain, chain[1:]):
@@ -67,7 +72,9 @@ def build(checkpointer=None, store=None):
     for w in WORKERS.values():
         b.add_edge(w, "merge_evidence")
     b.add_edge("merge_evidence", "verdict")
-    b.add_edge("verdict", END)
+    for (a, _), (nxt, _) in zip(tail, tail[1:]):
+        b.add_edge(a, nxt)
+    b.add_edge(tail[-1][0], END)
     return b.compile(checkpointer=checkpointer, store=store)
 
 

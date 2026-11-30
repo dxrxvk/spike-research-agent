@@ -44,10 +44,9 @@ left unclear, things only a spike or live run could prove, and anything dropped 
 Give one cheapest next experiment."""
 
 
-def verdict(state: SpikeState) -> dict:
-    claims, evidence = state["claims"], state.get("evidence", [])
-    call = make_call(claims, evidence)
-    lines = [f"Hypothesis: {state['hypothesis']}", f"Call: {call}", "", "Claims and evidence:"]
+def case_lines(hypothesis: str, call: str, claims: list[Claim], evidence: list[Evidence]) -> list[str]:
+    """The run so far as prompt text: hypothesis, call, each claim with its evidence."""
+    lines = [f"Hypothesis: {hypothesis}", f"Call: {call}", "", "Claims and evidence:"]
     for c in claims:
         ev = [e for e in evidence if e.claim_id == c.id]
         lines.append(f"[{c.id}] {'CRITICAL ' if c.critical else ''}{c.text}"
@@ -55,6 +54,13 @@ def verdict(state: SpikeState) -> dict:
                      + (" (documented-decision flag: shown to the reader, not part of the call)"
                         if c.doc_decision else ""))
         lines += [f"    {e.result}: {e.proof}" for e in ev] or ["    no evidence"]
+    return lines
+
+
+def verdict(state: SpikeState) -> dict:
+    claims, evidence = state["claims"], state.get("evidence", [])
+    call = make_call(claims, evidence)
+    lines = case_lines(state["hypothesis"], call, claims, evidence)
     llm = model_for("verdict").with_structured_output(WriteUp, method="json_schema")
     w: WriteUp = llm.invoke([("system", SYSTEM), ("user", "\n".join(lines))])
     conflicts, mismatches = doc_flags(claims, evidence)

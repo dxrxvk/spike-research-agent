@@ -68,8 +68,16 @@ def run_case(case: dict, repo: Path, repeat: int = 1) -> tuple[dict, dict]:
                claims=len(values.get("claims", [])), map_attempts=values.get("map_attempts"),
                doc_conflicts=len(verdict.doc_conflicts) if verdict else 0,
                doc_mismatches=len(verdict.doc_mismatches) if verdict else 0,
+               **suggestion_counts(values.get("suggestion")),
                seconds=round(time.monotonic() - t0, 1))
     return row, details(case, repeat, values, error)
+
+
+def suggestion_counts(s) -> dict:
+    """Counts only: whether the advice is good is not something code can score."""
+    if s is None:
+        return {"suggestion_kept": None, "suggestion_dropped": None}
+    return {"suggestion_kept": len(s.blockers) + len(s.approach), "suggestion_dropped": s.dropped}
 
 
 def details(case: dict, repeat: int, values: dict, error: str | None) -> dict:
@@ -86,6 +94,7 @@ def details(case: dict, repeat: int, values: dict, error: str | None) -> dict:
                      for e in values.get("evidence", [])],
         "docs": [f"{d['path']}:{d['line']} {d['heading']}" for d in values.get("docs") or []],
         "verdict": verdict.model_dump() if verdict else None,
+        "suggestion": s.model_dump() if (s := values.get("suggestion")) else None,
     }
 
 

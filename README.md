@@ -58,14 +58,15 @@ The target repo needs at least one commit. At the approval step, press Enter to 
 
 **Profiles.** Each node has a `provider`, `model` and `effort`. Two profiles ship, `ollama` and `anthropic`. The `profile:` line picks one, and `SPIKE_PROFILE` overrides it for a single run.
 
-**Features.** Optional steps that make no model calls. Both are off by default until the evals show they help.
+**Features.** Optional steps, all off by default until the evals show they help. With a feature off, every prompt and schema is exactly as without it, so runs stay comparable.
 
 | Feature | Adds | What it does |
 |---|---|---|
 | `grounding` | `index_repo`, `ground_claims` | Builds an index of every Python class, function and field, then notes on each claim where the names it uses are defined, or that they appear nowhere |
 | `docs` | `collect_docs` | Collects the README and other `.md`/`.rst` sections that share words with the idea (no model call). `extract_claims`, `plan_checks` and `read_check` then see them: docs can raise claims, but the code settles them. An idea that goes against a documented decision is flagged ("reverses a documented decision", "docs and code disagree") and never changes the call |
+| `suggestion` | `suggest` | After the verdict, one model call gives blockers, an approach that fits the project's docs and code, and a next step. Items that don't cite a real `path:line` are dropped by code. Never changes the call |
 
-Turn them on for one run with `SPIKE_FEATURES="grounding,docs"`.
+Turn them on for one run with `SPIKE_FEATURES="grounding,docs,suggestion"`.
 
 ## Tracing with LangSmith
 

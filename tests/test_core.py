@@ -548,3 +548,35 @@ def test_dispatch_passes_docs_only_when_collected():
     assert "docs" not in sends[0].arg
     sends = G.dispatch({"claims": [claim(1)], "repo_path": "/r", "docs": DOCS})
     assert sends[0].arg["docs"] == DOCS
+
+
+# suggestion -----------------------------------------------------------------
+
+def test_suggestion_keeps_only_cited_items(monkeypatch, repo):
+    from spike_agent.nodes import suggest as S
+    from spike_agent.state import Verdict
+    (repo / "README.md").write_text("Intro\n\n# Design decisions\n\nA single event only.\n")
+    fake = FakeLLM(S.Advice(
+        blockers=["Guest has no event link (app/models.py:1)", "it is hard", "see app/models.py:99"],
+        approach=["Keep one event per deployment, as README.md:3 records", "add a service layer"],
+        next_step="Add an event field"))
+    monkeypatch.setattr(S, "model_for", lambda node: fake)
+    v = Verdict(call="no-go", reasons=[], gaps=[], next_experiment="",
+                doc_conflicts=["reverses a documented decision: x (README.md:3)"])
+    out = S.suggest({"hypothesis": "h", "repo_path": str(repo), "claims": [claim(1, critical=True)],
+                     "evidence": [ev(1, "fails")], "verdict": v, "docs": DOCS})["suggestion"]
+    assert out.blockers == ["Guest has no event link (app/models.py:1)"]
+    assert out.approach == ["Keep one event per deployment, as README.md:3 records"]
+    assert out.dropped == 3 and out.next_step == "Add an event field"
+    prompt = fake.messages[1][1]
+    assert "Call: no-go" in prompt and "reverses a documented decision" in prompt and "[README.md:3]" in prompt
+    assert S.suggest({"verdict": None}) == {}
+
+
+def test_graph_tail_follows_the_switches(monkeypatch):
+    monkeypatch.setenv("SPIKE_FEATURES", "")
+    assert "suggest" not in G.build().get_graph().nodes
+    monkeypatch.setenv("SPIKE_FEATURES", "suggestion")
+    edges = {(e.source, e.target) for e in G.build().get_graph().edges}
+    assert ("verdict", "suggest") in edges and ("suggest", "__end__") in edges
+    assert ("verdict", "__end__") not in edges
