@@ -45,6 +45,12 @@ def feature(name: str) -> str | bool:
     return features().get(name, False)
 
 
+def feature_labels() -> list[str]:
+    """Sorted labels for the features that are on, with any setting: ["alternative=check",
+    "docs"]. Runs that differ only in a setting must not share a label."""
+    return [k if v is True else f"{k}={v}" for k, v in sorted(features().items())]
+
+
 def active_profile() -> str:
     return os.environ.get("SPIKE_PROFILE") or _config()["profile"]
 
@@ -73,7 +79,7 @@ def run_config(thread_id: str, name: str = "spike", tags: tuple[str, ...] = (), 
     """Config for one graph run: its thread id, plus the name, tags and metadata shown on
     the LangSmith trace so runs can be filtered by profile, feature or eval case.
     The extra keys do nothing when tracing is off."""
-    profile, on = active_profile(), sorted(features())
+    profile, on = active_profile(), feature_labels()
     return {
         "configurable": {"thread_id": thread_id},
         "run_name": name,

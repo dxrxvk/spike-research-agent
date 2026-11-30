@@ -282,6 +282,8 @@ def test_features_switch(monkeypatch):
     monkeypatch.setenv("SPIKE_FEATURES", "grounding,dcos")
     with pytest.raises(ValueError, match="dcos"):
         config.features()
+    monkeypatch.setenv("SPIKE_FEATURES", "docs,alternative=check")   # the setting is part of the label
+    assert config.feature_labels() == ["alternative=check", "docs"]
 
 
 def test_run_config_labels_the_trace(monkeypatch):
