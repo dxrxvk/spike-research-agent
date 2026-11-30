@@ -389,7 +389,7 @@ def test_map_repo_retries_once_then_gives_up(monkeypatch, repo):
     monkeypatch.setattr(M, "run_read_agent", broken)
     with pytest.raises(ValueError, match="still broken"):
         M.map_repo({"hypothesis": "h", "repo_path": str(repo)})
-    assert len(calls) == M.ATTEMPTS
+    assert len(calls) == 2
 
 
 def test_eval_subsets_name_real_cases():
@@ -453,3 +453,37 @@ def test_eval_resume_skips_finished_runs(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, "argv", ["evals.run", "--profile", "anthropic", "--resume", str(out)])
     with pytest.raises(SystemExit, match="not"):
         R.main()
+
+
+def test_claims_drop_test_runs_and_keep_one_critical():
+    from spike_agent.nodes.extract_claims import DraftClaim, tidy
+
+    def d(text, critical=False):
+        return DraftClaim(text=text, source="idea", critical=critical)
+
+    out = tidy([d("A booking records whether it has been confirmed."),
+                d("Running `uv run python manage.py test tickets` passes with no code changes."),
+                d("The test suite passes after installing the zstd extra."),
+                d("A test covers the guest list download.")])
+    assert [c.text for c in out] == ["A booking records whether it has been confirmed.",
+                                     "A test covers the guest list download."]
+    assert out[0].critical and "marked critical in code" in out[0].source and not out[1].critical
+
+    kept = tidy([d("A booking can record its event.", critical=True), d("Bookings list an event.")])
+    assert [c.critical for c in kept] == [True, False] and kept[0].source == "idea"
+    assert len(tidy([d("Running pytest passes.")])) == 1  # never leave a run with no claims
+
+
+def test_with_retry_reports_attempts(capsys):
+    from spike_agent.agents import with_retry
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) == 1:
+            raise ValueError("bad json")
+        return "ok"
+
+    assert with_retry("extract_claims", flaky) == ("ok", 2)
+    assert "extract_claims attempt 1 failed" in capsys.readouterr().err
+    assert with_retry("x", lambda: 5) == (5, 1)

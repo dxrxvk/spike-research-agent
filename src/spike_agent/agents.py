@@ -2,6 +2,7 @@
 
 import sys
 import time
+from collections.abc import Callable
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import ToolCallLimitMiddleware
@@ -11,6 +12,22 @@ from pydantic import BaseModel
 
 from .config import OLLAMA_CONTEXT, model_for, provider_for
 from .tools import make_tools
+
+
+ATTEMPTS = 2  # local models sometimes send malformed JSON or no result; one retry clears most
+
+
+def with_retry[R](node: str, call: Callable[[], R]) -> tuple[R, int]:
+    """Run one model step, once more if it fails. Returns (result, attempts used)."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return call(), attempt
+        except Exception as e:  # noqa: BLE001 - any failure in these steps would end the whole run
+            if attempt == ATTEMPTS:
+                raise
+            print(f"{node} attempt {attempt} failed ({type(e).__name__}: {str(e)[:200]}); retrying",
+                  file=sys.stderr)
+    raise AssertionError("unreachable")
 
 
 def run_read_agent[T: BaseModel](
