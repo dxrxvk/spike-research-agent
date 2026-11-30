@@ -51,9 +51,10 @@ def build(checkpointer=None, store=None):
     chain = [("intake", intake)]
     if feature("grounding"):
         chain.append(("index_repo", index_repo))
-    if feature("docs"):
+    chain.append(("map_repo", map_repo))
+    if feature("docs"):  # after map_repo: the map's file and model names help pick sections
         chain.append(("collect_docs", collect_docs))
-    chain += [("map_repo", map_repo), ("extract_claims", extract_claims)]
+    chain.append(("extract_claims", extract_claims))
     if feature("grounding"):
         chain.append(("ground_claims", ground_claims))
     chain += [("plan_checks", plan_checks), ("approve_plan", approve_plan)]

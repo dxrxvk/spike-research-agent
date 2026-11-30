@@ -98,17 +98,51 @@ def all_sections(repo_path: str) -> list[dict]:
     return out
 
 
-def select(found: list[dict], hypothesis: str) -> list[dict]:
-    """The sections that share words with the idea, within budget.
+MAP_WEIGHT = 0.5  # a word from the repo map counts half as much as one from the idea
+# Words every repo map is full of; they say nothing about which doc section matters.
+_GENERIC = {
+    "model", "view", "url", "test", "init", "app", "src", "main", "index", "util", "utils",
+    "lib", "core", "api", "admin", "config", "migration", "component", "page", "frontend",
+    "backend", "server", "client", "service", "route", "router", "handler", "schema",
+    "py", "js", "ts", "tsx", "jsx", "vue", "html", "json", "yaml", "yml", "toml", "css",
+}
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+_LINE = re.compile(r":\d+")
+
+
+def _code_terms(text: str) -> set[str]:
+    """_terms, plus the parts of CamelCase and snake_case names, so a doc that mentions
+    `EventSettings` matches "event" as well as "eventsetting"."""
+    return _terms(text) | _terms(re.sub(r"_", " ", _CAMEL.sub(" ", text)))
+
+
+def map_terms(repo_map: dict | None) -> set[str]:
+    """Words from the files, models and routes the repo map found: `EventSettings` and
+    `tickets/event_settings.py:12` both give "event" and "setting"."""
+    if not repo_map:
+        return set()
+    names = [*repo_map.get("relevant_files", []), *repo_map.get("data_models", []),
+             *repo_map.get("routes", [])]
+    text = " ".join(re.sub(r"[/._\-]", " ", _CAMEL.sub(" ", _LINE.sub(" ", n))) for n in names)
+    return _terms(text) - _GENERIC
+
+
+def select(found: list[dict], hypothesis: str, repo_map: dict | None = None) -> list[dict]:
+    """The sections that share words with the idea, or with what the repo map found, within
+    budget.
 
     A word that is rare across the docs counts for more than one that is everywhere
-    ("payment" beats "booking" in a ticketing repo), and rule-like headings get a boost."""
+    ("payment" beats "booking" in a ticketing repo), and rule-like headings get a boost.
+    Words from the repo map catch sections that use the code's names instead of the idea's
+    ("second event" vs `EventSettings`); they count at MAP_WEIGHT so the idea still leads."""
     want = _terms(hypothesis)
-    words = [_terms(f"{s['heading']} {s['text']}") for s in found]
-    seen_in = {t: sum(t in w for w in words) for t in want}
+    extra = map_terms(repo_map) - want
+    words = [_code_terms(f"{s['heading']} {s['text']}") for s in found]
+    seen_in = {t: sum(t in w for w in words) for t in want | extra}
     scored = []
     for s, w in zip(found, words):
-        score = sum(math.log(1 + len(found) / seen_in[t]) for t in want & w)
+        score = (sum(math.log(1 + len(found) / seen_in[t]) for t in want & w)
+                 + MAP_WEIGHT * sum(math.log(1 + len(found) / seen_in[t]) for t in extra & w))
         if score:
             if _RULES.search(s["heading"]):
                 score *= 1.25
@@ -123,7 +157,8 @@ def select(found: list[dict], hypothesis: str) -> list[dict]:
 
 
 def collect_docs(state: SpikeState) -> dict:
-    return {"docs": select(all_sections(state["repo_path"]), state["hypothesis"])}
+    return {"docs": select(all_sections(state["repo_path"]), state["hypothesis"],
+                           state.get("repo_map"))}
 
 
 def ref(section: dict) -> str:

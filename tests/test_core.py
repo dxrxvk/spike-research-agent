@@ -333,6 +333,23 @@ def test_doc_sections_and_selection(repo):
     assert sum(len(s["text"]) for s in select(big, "event")) <= MAX_CHARS
 
 
+def test_doc_selection_uses_repo_map_names():
+    from spike_agent.nodes.collect_docs import map_terms, select
+    found = [
+        {"path": "README.md", "line": 1, "heading": "Scope", "text": "One EventSettings row per deployment."},
+        {"path": "README.md", "line": 5, "heading": "Tickets", "text": "Tickets sell out for the second night."},
+        {"path": "README.md", "line": 9, "heading": "Layout", "text": "Models live in models.py, views in views.py."},
+    ]
+    repo_map = {"relevant_files": ["tickets/event_settings.py", "tickets/models.py", "tickets/views.py"],
+                "data_models": ["tickets/models.py:12 EventSettings"], "routes": ["tickets/urls.py:4"]}
+    assert map_terms(repo_map) == {"ticket", "event", "setting"}      # generic model/view/url dropped
+    hyp = "Sell for a second night"
+    assert [s["heading"] for s in select(found, hyp)] == ["Tickets"]
+    picked = [s["heading"] for s in select(found, hyp, repo_map)]
+    assert picked == ["Tickets", "Scope"]                  # the idea's own words still lead
+    assert select(found, "Rewrite in Rust", {"relevant_files": [], "data_models": [], "routes": []}) == []
+
+
 def test_graph_with_grounding_and_docs_on(monkeypatch, repo, tmp_path):
     import subprocess
     from spike_agent.nodes import index_repo as index_module
