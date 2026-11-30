@@ -119,7 +119,7 @@ Each run reports:
 - **unclear rate**: share of checks that could not decide
 - **contradictions** and **worker errors**: labels that disagree with their own proof, and checks that crashed
 
-Each case runs on its own clone under `.spike/eval-repos/`, so source repos are never touched. Results go to `evals/results/` as JSON lines.
+Each case runs on its own clone under `.spike/eval-repos/`, so source repos are never touched. Scores go to `evals/results/` as JSON lines. Beside each scores file, a `-details.jsonl` file keeps what every run said (repo map, claims, proof and verdict reasons), so a wrong call can be traced to the claim or check that caused it.
 
 ## Known limits
 

@@ -401,3 +401,17 @@ def test_eval_subsets_name_real_cases():
     assert {c["expected_call"] for c in quick} == {"go", "no-go", "needs-first"}
     with pytest.raises(ValueError, match="nope"):
         select(cases, ["nope"])
+
+
+def test_eval_details_keep_claims_and_proof():
+    from evals.run import details
+    case = {"id": "x", "expected_call": "go", "hypothesis": "h"}
+    values = {"repo_map": {"stack": "py"},
+              "claims": [Claim(id="c1", text="t", source="s", critical=True, grounding=["note"])],
+              "evidence": [Evidence(claim_id="c1", result="fails", proof="a.py:1 shows it")]}
+    d = details(case, 2, values, None)
+    assert d["claims"][0] == {"id": "c1", "text": "t", "critical": True, "approved": False,
+                              "plan": "", "grounding": ["note"]}
+    assert d["evidence"] == [{"claim_id": "c1", "result": "fails", "proof": "a.py:1 shows it"}]
+    assert d["verdict"] is None and d["repeat"] == 2
+    assert details(case, 1, {}, "boom")["claims"] == []  # a run that crashed before any claims

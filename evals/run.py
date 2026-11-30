@@ -7,7 +7,8 @@ Sources: click, httpx, fea-bench, nocode-bench, ticketing. A --case id may be a 
 name, which selects both of its sides. --subset picks a fixed selection from cases.SUBSETS.
 
 Each case runs on its own clone at the pinned ref, so the source repo is never touched.
-Results append to evals/results/<timestamp>-<profile>.jsonl as each run finishes."""
+Scores append to evals/results/<timestamp>-<profile>.jsonl as each run finishes, and what
+the run said (repo map, claims, proof, reasons) to <same name>-details.jsonl beside it."""
 
 import argparse
 import json
@@ -25,7 +26,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 
 
-def run_case(case: dict, repo: Path, repeat: int = 1) -> dict:
+def run_case(case: dict, repo: Path, repeat: int = 1) -> tuple[dict, dict]:
+    """One run: (score row, details of what the run said)."""
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
     from langgraph.types import Command
@@ -60,8 +62,24 @@ def run_case(case: dict, repo: Path, repeat: int = 1) -> dict:
     verdict = values.get("verdict")
     row = score(case, repo, verdict.call if verdict else None, values.get("evidence", []))
     row.update(case=case["id"], source=case["source"], expected=case["expected_call"], error=error,
-               claims=len(values.get("claims", [])), seconds=round(time.monotonic() - t0, 1))
-    return row
+               claims=len(values.get("claims", [])), map_attempts=values.get("map_attempts"),
+               seconds=round(time.monotonic() - t0, 1))
+    return row, details(case, repeat, values, error)
+
+
+def details(case: dict, repeat: int, values: dict, error: str | None) -> dict:
+    """What the run said, kept so a wrong call can be traced to a claim or a check."""
+    verdict = values.get("verdict")
+    return {
+        "case": case["id"], "repeat": repeat, "expected": case["expected_call"],
+        "hypothesis": case["hypothesis"], "error": error,
+        "repo_map": values.get("repo_map"),
+        "claims": [c.model_dump(include={"id", "text", "critical", "approved", "plan", "grounding"})
+                   for c in values.get("claims", [])],
+        "evidence": [e.model_dump(include={"claim_id", "result", "proof"})
+                     for e in values.get("evidence", [])],
+        "verdict": verdict.model_dump() if verdict else None,
+    }
 
 
 def fmt(v) -> str:
@@ -101,6 +119,7 @@ def main():
     profile = a.profile or yaml.safe_load((ROOT / "models.yaml").read_text())["profile"]
     out = HERE / "results" / f"{datetime.now():%Y%m%d-%H%M%S}-{profile}.jsonl"
     out.parent.mkdir(exist_ok=True)
+    notes = out.with_name(f"{out.stem}-details.jsonl")
 
     rows: list[dict] = []
     for case in cases:
@@ -109,10 +128,13 @@ def main():
             print(f"skip {case['id']}: {case['repo']} is not a git checkout on this machine")
             continue
         for n in range(1, a.repeat + 1):
-            row = run_case(case, repo, n) | {"profile": profile, "features": on, "repeat": n}
+            row, said = run_case(case, repo, n)
+            row |= {"profile": profile, "features": on, "repeat": n}
             rows.append(row)
             with out.open("a") as f:
                 f.write(json.dumps(row) + "\n")
+            with notes.open("a") as f:
+                f.write(json.dumps(said) + "\n")
             print(f"{case['id']} #{n}: {row['call']} (expected {row['expected']}) "
                   f"{row['seconds']:.0f}s" + (f"  ERROR {row['error']}" if row["error"] else ""),
                   flush=True)
@@ -137,7 +159,7 @@ def main():
         print(f"{name:{width}} {'':12} " + " ".join(f"{fmt(s[c]):>17}" for c in cols)
               + f"  {s['seconds']:4.0f}  contradictions={s['contradictions']}"
               f" worker_errors={s['worker_errors']}")
-    print(f"\nresults: {out}")
+    print(f"\nresults: {out}\ndetails: {notes}")
 
 
 if __name__ == "__main__":
