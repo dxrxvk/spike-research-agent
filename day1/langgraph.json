@@ -1,1 +1,0 @@
-{"dependencies": [".."], "graphs": {"toy": "./toy_graph.py:graph", "spike": "../src/spike_agent/graph.py:graph"}}
