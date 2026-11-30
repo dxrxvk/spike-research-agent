@@ -13,7 +13,7 @@ intake → map_repo → extract_claims → plan_checks → approve_plan → read
 | Step | What it does | Model call |
 |---|---|---|
 | `intake` | Checks the repo is a git checkout and pins the run to its current commit | No |
-| `map_repo` | An agent with read tools maps the files, models and routes the idea touches | Yes |
+| `map_repo` | An agent with read tools maps the files, models and routes the idea touches. Retried once if the model fails | Yes |
 | `extract_claims` | Turns the idea into 3 to 6 claims that reading code can settle | Yes |
 | `plan_checks` | Writes a plan for checking each claim | Yes |
 | `approve_plan` | Pauses and shows you every planned check before anything runs | No |

@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -43,9 +44,21 @@ def drop_missing(repo_map: dict, repo_path: str) -> dict:
     return repo_map
 
 
+ATTEMPTS = 2  # local models sometimes send a malformed tool call or no result; one retry clears most
+
+
 def map_repo(state: SpikeState) -> dict:
     task = f"Idea to test:\n{state['hypothesis']}\n\nMap the parts of this repo it touches."
-    result, _, _ = run_read_agent(
-        "map_repo", state["repo_path"], SYSTEM, task, RepoMap, max_tool_calls=30
-    )
-    return {"repo_map": drop_missing(result.model_dump(), state["repo_path"])}
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            result, _, _ = run_read_agent(
+                "map_repo", state["repo_path"], SYSTEM, task, RepoMap, max_tool_calls=30
+            )
+            break
+        except Exception as e:  # noqa: BLE001 - any failure here would end the whole run
+            if attempt == ATTEMPTS:
+                raise
+            print(f"map_repo attempt {attempt} failed ({type(e).__name__}: {str(e)[:200]}); retrying",
+                  file=sys.stderr)
+    return {"repo_map": drop_missing(result.model_dump(), state["repo_path"]),
+            "map_attempts": attempt}

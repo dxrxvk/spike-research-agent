@@ -361,3 +361,32 @@ def test_graph_with_grounding_and_docs_on(monkeypatch, repo, tmp_path):
     assert [(d["path"], d["line"], d["heading"]) for d in final["docs"]] == [("README.md", 1, "Arrival")]
     assert final["repo_index"]["python_files"] == 1 and (tmp_path / "maps").is_dir()
     assert final["claims"][0].status == "done"
+
+
+# map_repo retry, eval subsets, details and resume -----------------------------
+
+def test_map_repo_retries_once_then_gives_up(monkeypatch, repo):
+    from spike_agent.nodes import map_repo as M
+
+    good = M.RepoMap(stack="py", relevant_files=[], data_models=[], routes=[], test_command="", notes="")
+    calls = []
+
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) == 1:
+            raise ValueError("map_repo: model did not return a valid RepoMap")
+        return good, 0, 0.0
+
+    monkeypatch.setattr(M, "run_read_agent", flaky)
+    out = M.map_repo({"hypothesis": "h", "repo_path": str(repo)})
+    assert out["map_attempts"] == 2 and out["repo_map"]["stack"] == "py"
+
+    def broken(*a, **k):
+        calls.append(1)
+        raise ValueError("still broken")
+
+    calls.clear()
+    monkeypatch.setattr(M, "run_read_agent", broken)
+    with pytest.raises(ValueError, match="still broken"):
+        M.map_repo({"hypothesis": "h", "repo_path": str(repo)})
+    assert len(calls) == M.ATTEMPTS

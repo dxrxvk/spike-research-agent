@@ -46,6 +46,7 @@ class SpikeState(TypedDict, total=False):
     repo_path: str
     git_sha: str
     repo_map: dict
+    map_attempts: int  # 2 means map_repo failed once and was retried
     repo_index: dict
     docs: list[dict]  # doc sections that bear on the idea: {path, line, heading, text}
     claims: list[Claim]
