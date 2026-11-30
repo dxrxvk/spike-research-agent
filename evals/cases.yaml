@@ -64,7 +64,8 @@
 - pair: click-hide-progress
   source: click
   repo: https://github.com/pallets/click.git
-  hypothesis: Click already lets a program switch off the display of a progress bar with a single argument, with no code changes
+  # 8.1.8 already hides the bar when `file` is not a terminal, so the claim names a dedicated option.
+  hypothesis: Click's progressbar() already has a dedicated option, separate from the output stream, that switches off the display of the bar, with no code changes
   anchors: [{path: src/click/termui.py, pattern: "hidden: bool = False"}]
   absent_at: {ref: 8.1.8}
   present_at: {ref: 8.2.0}
