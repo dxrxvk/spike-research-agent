@@ -1,14 +1,17 @@
 """Run the eval cases and score them with plain code.
 
     uv run python -m evals.run [--profile ollama] [--repeat 3] [--subset quick]
-                               [--source NAME ...] [--case ID ...]
+                               [--source NAME ...] [--case ID ...] [--resume FILE]
 
 Sources: click, httpx, fea-bench, nocode-bench, ticketing. A --case id may be a pair
 name, which selects both of its sides. --subset picks a fixed selection from cases.SUBSETS.
 
 Each case runs on its own clone at the pinned ref, so the source repo is never touched.
 Scores append to evals/results/<timestamp>-<profile>.jsonl as each run finishes, and what
-the run said (repo map, claims, proof, reasons) to <same name>-details.jsonl beside it."""
+the run said (repo map, claims, proof, reasons) to <same name>-details.jsonl beside it.
+--resume FILE carries on a stopped run: finished case and repeat numbers are skipped.
+
+A long run stalls when a laptop sleeps; on macOS start it with `caffeinate -i`."""
 
 import argparse
 import json
@@ -82,6 +85,17 @@ def details(case: dict, repeat: int, values: dict, error: str | None) -> dict:
     }
 
 
+def load_done(path: Path, profile: str, on: str) -> list[dict]:
+    """Rows already in a results file being resumed. Refuses a file from other settings,
+    since mixing profiles or features in one file would make its summary meaningless."""
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    other = {(r["profile"], r["features"]) for r in rows} - {(profile, on)}
+    if other:
+        raise SystemExit(f"{path.name} holds runs for {sorted(other)}, not ({profile!r}, {on!r}); "
+                         "pass the matching --profile and --features, or start a new run")
+    return rows
+
+
 def fmt(v) -> str:
     return "-" if v is None else f"{v:.0%}" if isinstance(v, float) and v <= 1 else str(v)
 
@@ -93,6 +107,7 @@ def main():
     p.add_argument("--case", action="append", help="case or pair id; repeat the flag for several")
     p.add_argument("--source", action="append", help="only cases from this source; repeatable")
     p.add_argument("--subset", choices=sorted(SUBSETS), help="a fixed selection of cases")
+    p.add_argument("--resume", type=Path, help="results file of a stopped run to carry on")
     p.add_argument("--features", help='optional steps for this run, e.g. "grounding,docs"; '
                                       '"" for none (default: models.yaml `features:`)')
     a = p.parse_args()
@@ -117,17 +132,25 @@ def main():
     if a.case:
         cases = select(cases, a.case)
     profile = a.profile or yaml.safe_load((ROOT / "models.yaml").read_text())["profile"]
-    out = HERE / "results" / f"{datetime.now():%Y%m%d-%H%M%S}-{profile}.jsonl"
-    out.parent.mkdir(exist_ok=True)
+    if a.resume:
+        out = a.resume
+        rows = load_done(out, profile, on)
+        print(f"resuming {out.name}: {len(rows)} run(s) already done", flush=True)
+    else:
+        out = HERE / "results" / f"{datetime.now():%Y%m%d-%H%M%S}-{profile}.jsonl"
+        out.parent.mkdir(exist_ok=True)
+        rows = []
     notes = out.with_name(f"{out.stem}-details.jsonl")
+    done = {(r["case"], r["repeat"]) for r in rows}
 
-    rows: list[dict] = []
     for case in cases:
         repo = checkout(case)
         if repo is None:
             print(f"skip {case['id']}: {case['repo']} is not a git checkout on this machine")
             continue
         for n in range(1, a.repeat + 1):
+            if (case["id"], n) in done:
+                continue
             row, said = run_case(case, repo, n)
             row |= {"profile": profile, "features": on, "repeat": n}
             rows.append(row)

@@ -415,3 +415,41 @@ def test_eval_details_keep_claims_and_proof():
     assert d["evidence"] == [{"claim_id": "c1", "result": "fails", "proof": "a.py:1 shows it"}]
     assert d["verdict"] is None and d["repeat"] == 2
     assert details(case, 1, {}, "boom")["claims"] == []  # a run that crashed before any claims
+
+
+def test_eval_resume_skips_finished_runs(monkeypatch, tmp_path, capsys):
+    import json
+    import sys
+
+    from evals import run as R
+
+    monkeypatch.setenv("SPIKE_FEATURES", "")
+    monkeypatch.setenv("SPIKE_PROFILE", "ollama")  # main() sets this; let monkeypatch restore it
+    cases = [{"id": "a", "source": "s", "expected_call": "go", "hypothesis": "h"},
+             {"id": "b", "source": "s", "expected_call": "go", "hypothesis": "h"}]
+    monkeypatch.setattr(R, "load_cases", lambda: cases)
+    monkeypatch.setattr(R, "checkout", lambda case: tmp_path)
+    ran = []
+
+    def fake(case, repo, n):
+        ran.append((case["id"], n))
+        row = {"case": case["id"], "source": "s", "expected": "go", "call": "go", "call_match": True,
+               "anchor_recall": None, "citation_validity": None, "unclear_rate": None,
+               "contradictions": 0, "worker_errors": 0, "seconds": 1.0, "error": None}
+        return row, {"case": case["id"], "repeat": n}
+
+    monkeypatch.setattr(R, "run_case", fake)
+    out = tmp_path / "r.jsonl"
+    done = fake(cases[0], tmp_path, 1)[0] | {"profile": "ollama", "features": "none", "repeat": 1}
+    out.write_text(json.dumps(done) + "\n")
+    ran.clear()
+
+    monkeypatch.setattr(sys, "argv", ["evals.run", "--profile", "ollama", "--repeat", "2", "--resume", str(out)])
+    R.main()
+    assert ran == [("a", 2), ("b", 1), ("b", 2)]
+    assert len(out.read_text().splitlines()) == 4
+    assert len((tmp_path / "r-details.jsonl").read_text().splitlines()) == 3
+
+    monkeypatch.setattr(sys, "argv", ["evals.run", "--profile", "anthropic", "--resume", str(out)])
+    with pytest.raises(SystemExit, match="not"):
+        R.main()
