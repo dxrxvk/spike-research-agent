@@ -13,13 +13,15 @@ intake → map_repo → extract_claims → plan_checks → approve_plan → read
 | Step | What it does | Model call |
 |---|---|---|
 | `intake` | Checks the repo is a git checkout and pins the run to its current commit | No |
-| `map_repo` | An agent with read tools maps the files, models and routes the idea touches. Retried once if the model fails | Yes |
-| `extract_claims` | Turns the idea into 3 to 6 claims that reading code can settle | Yes |
+| `map_repo` | An agent with read tools maps the files, models and routes the idea touches | Yes |
+| `extract_claims` | Turns the idea into 3 to 6 claims that reading code can settle. Claims about running tests are dropped, and one claim is always critical | Yes |
 | `plan_checks` | Writes a plan for checking each claim | Yes |
 | `approve_plan` | Pauses and shows you every planned check before anything runs | No |
 | `read_check` | One read-only agent per claim, in parallel, returns proof and a result | Yes |
 | `merge_evidence` | Combines results; disagreeing results for one claim become unclear | No |
 | `verdict` | Applies a fixed rule for the call, then a model writes up reasons and gaps | Rule + write-up |
+
+`map_repo`, `extract_claims` and `plan_checks` are each retried once if the model returns something unusable, since one bad reply there would end the run.
 
 The call itself is a rule in `nodes/verdict.py`, so a persuasive write-up cannot change it:
 

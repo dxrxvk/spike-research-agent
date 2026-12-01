@@ -50,6 +50,7 @@ class SpikeState(TypedDict, total=False):
     repo_index: dict
     docs: list[dict]  # doc sections that bear on the idea: {path, line, heading, text}
     claims: list[Claim]
+    dropped_claims: list[str]  # claims removed in code because reading cannot settle them
     evidence: Annotated[list[Evidence], operator.add]
     challenges: list[Challenge]
     round: int

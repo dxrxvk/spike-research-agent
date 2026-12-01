@@ -17,13 +17,24 @@ from .tools import make_tools
 ATTEMPTS = 2  # local models sometimes send malformed JSON or no result; one retry clears most
 
 
+# Failures a second attempt cannot fix: the model server is down, the key is wrong, or the
+# model is not installed.
+_HOPELESS = {"ConnectionError", "ConnectError", "APIConnectionError", "AuthenticationError",
+             "PermissionDeniedError", "NotFoundError"}
+
+
+def _hopeless(e: Exception) -> bool:
+    names = {c.__name__ for c in type(e).__mro__}
+    return bool(names & _HOPELESS) or getattr(e, "status_code", None) in (401, 403, 404)
+
+
 def with_retry[R](node: str, call: Callable[[], R]) -> tuple[R, int]:
     """Run one model step, once more if it fails. Returns (result, attempts used)."""
     for attempt in range(1, ATTEMPTS + 1):
         try:
             return call(), attempt
         except Exception as e:  # noqa: BLE001 - any failure in these steps would end the whole run
-            if attempt == ATTEMPTS:
+            if attempt == ATTEMPTS or _hopeless(e):
                 raise
             print(f"{node} attempt {attempt} failed ({type(e).__name__}: {str(e)[:200]}); retrying",
                   file=sys.stderr)

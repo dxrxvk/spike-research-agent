@@ -79,6 +79,7 @@ def details(case: dict, repeat: int, values: dict, error: str | None) -> dict:
         "repo_map": values.get("repo_map"),
         "claims": [c.model_dump(include={"id", "text", "critical", "approved", "plan", "grounding"})
                    for c in values.get("claims", [])],
+        "dropped_claims": values.get("dropped_claims", []),
         "evidence": [e.model_dump(include={"claim_id", "result", "proof"})
                      for e in values.get("evidence", [])],
         "verdict": verdict.model_dump() if verdict else None,

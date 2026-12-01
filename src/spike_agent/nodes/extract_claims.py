@@ -50,22 +50,29 @@ Include the hidden assumptions the idea depends on, not only what it says outrig
 Mark a claim critical when the idea, as stated, cannot work if the claim fails. At least
 one claim must be critical. Quote the source words exactly."""
 
-# A claim about running something. The checker only reads, so it could never settle it.
+# A claim about running a test suite or a command line. The checker only reads, so it could
+# never settle one. Kept narrow on purpose: "a test checks the value is passed on" and
+# "the runner can run a command" are ordinary claims and must survive.
+_RUNNER = r"(?:uv|python3?|pytest|tox|detox|make|npm|yarn|\./manage\.py|manage\.py)"
 _RUNS = re.compile(
-    r"\b(run|runs|running|execute[sd]?|executing)\b[^.]*\b(tests?|pytest|tox|detox|suite|command)\b"
-    r"|\b(tests?|suite|pytest)\b[^.]*\bpass(es|ed|ing)?\b", re.I)
+    rf"\b(?:run|runs|running|execut(?:e|es|ed|ing))\s+(?:[\w’']+\s+){{0,3}}?"
+    rf"(?:`{_RUNNER}\b[^`]*`|{_RUNNER}\b|tests\b|test suite\b|test command\b)"
+    r"|\b(?:tests|test suite|pytest)\s+(?:still\s+|all\s+)?(?:pass|passes|succeeds?)\b"
+    r"|\bpass(?:es)?\s+all\s+(?:[\w‑-]+\s+)?tests\b", re.I)
 
 
-def tidy(drafts: list[DraftClaim]) -> list[DraftClaim]:
+def tidy(drafts: list[DraftClaim]) -> tuple[list[DraftClaim], list[str]]:
     """Enforce in code the two rules the model breaks most: no run-the-tests claims, and at
-    least one critical claim (without one, a no-go is impossible)."""
+    least one critical claim (without one, a no-go is impossible).
+    Returns (claims kept, text of the claims dropped)."""
     kept = [d for d in drafts if not _RUNS.search(d.text)] or drafts[:1]
+    dropped = [d.text for d in drafts if d not in kept]
     if not any(d.critical for d in kept):
         first = kept[0]
         kept[0] = first.model_copy(update={
             "critical": True,
             "source": f"{first.source} [marked critical in code: the model marked none]"})
-    return kept
+    return kept, dropped
 
 
 def _must(out: DraftClaims | None) -> DraftClaims:
@@ -81,8 +88,9 @@ def extract_claims(state: SpikeState) -> dict:
         ("user", f"Idea:\n{state['hypothesis']}\n\n"
                  f"Repo map:\n{json.dumps(state['repo_map'], indent=1)}"),
     ])))
+    kept, dropped = tidy(out.claims)
     claims = [
         Claim(id=f"c{i}", text=d.text, source=d.source, critical=d.critical)
-        for i, d in enumerate(tidy(out.claims), 1)
+        for i, d in enumerate(kept, 1)
     ]
-    return {"claims": claims}
+    return {"claims": claims, "dropped_claims": dropped}

@@ -413,7 +413,7 @@ def test_eval_details_keep_claims_and_proof():
     assert d["claims"][0] == {"id": "c1", "text": "t", "critical": True, "approved": False,
                               "plan": "", "grounding": ["note"]}
     assert d["evidence"] == [{"claim_id": "c1", "result": "fails", "proof": "a.py:1 shows it"}]
-    assert d["verdict"] is None and d["repeat"] == 2
+    assert d["verdict"] is None and d["repeat"] == 2 and d["dropped_claims"] == []
     assert details(case, 1, {}, "boom")["claims"] == []  # a run that crashed before any claims
 
 
@@ -461,17 +461,24 @@ def test_claims_drop_test_runs_and_keep_one_critical():
     def d(text, critical=False):
         return DraftClaim(text=text, source="idea", critical=critical)
 
-    out = tidy([d("A booking records whether it has been confirmed."),
-                d("Running `uv run python manage.py test tickets` passes with no code changes."),
-                d("The test suite passes after installing the zstd extra."),
-                d("A test covers the guest list download.")])
-    assert [c.text for c in out] == ["A booking records whether it has been confirmed.",
-                                     "A test covers the guest list download."]
-    assert out[0].critical and "marked critical in code" in out[0].source and not out[1].critical
+    runs = ["Running `uv run python manage.py test tickets` passes, and a test checks the export.",
+            "Running the repository’s test suite (`pytest`) after installing the extra passes all tests.",
+            "Running the test command `detox` executes tests for invalid JSON.",
+            "The test suite passes after installing the zstd extra.",
+            "`manage.py test tickets` passes all seat‑counting tests."]
+    reads = ["A booking records whether it has been confirmed.",
+             "A test verifies that the option value is passed to the callback.",
+             "CliRunner can run a command and capture stderr separately.",
+             "A program can run a command group with environment variables as defaults.",
+             "tests/test_termui.py covers passing hidden=True to progressbar()."]
+    kept, dropped = tidy([d(t) for t in [reads[0], *runs, *reads[1:]]])
+    assert [c.text for c in kept] == reads and dropped == runs
+    assert kept[0].critical and "marked critical in code" in kept[0].source and not kept[1].critical
 
-    kept = tidy([d("A booking can record its event.", critical=True), d("Bookings list an event.")])
-    assert [c.critical for c in kept] == [True, False] and kept[0].source == "idea"
-    assert len(tidy([d("Running pytest passes.")])) == 1  # never leave a run with no claims
+    kept, dropped = tidy([d("A booking can record its event.", critical=True), d("Bookings list an event.")])
+    assert [c.critical for c in kept] == [True, False] and kept[0].source == "idea" and not dropped
+    kept, dropped = tidy([d("Running pytest passes.")])  # never leave a run with no claims
+    assert len(kept) == 1 and not dropped
 
 
 def test_with_retry_reports_attempts(capsys):
@@ -487,3 +494,16 @@ def test_with_retry_reports_attempts(capsys):
     assert with_retry("extract_claims", flaky) == ("ok", 2)
     assert "extract_claims attempt 1 failed" in capsys.readouterr().err
     assert with_retry("x", lambda: 5) == (5, 1)
+
+
+def test_with_retry_gives_up_at_once_when_a_retry_cannot_help():
+    from spike_agent.agents import with_retry
+    calls = []
+
+    def down():
+        calls.append(1)
+        raise ConnectionError("Failed to connect to Ollama")
+
+    with pytest.raises(ConnectionError):
+        with_retry("map_repo", down)
+    assert len(calls) == 1
