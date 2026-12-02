@@ -19,6 +19,9 @@ SUBSETS = {
         "ticketing-two-events", "ticketing-venue-csv", "ticketing-surname-sort",
         "ticketing-h-seat-traffic-light",
     ],
+    # mini: 3 go, 3 no-go, about 40 minutes on a local model. Each case is worth 17 points,
+    # so it shows whether a change broke something, not small differences.
+    "mini": ["httpx-zstd", "fea-lark-find-token", "ticketing-venue-csv", "ticketing-two-events"],
 }
 
 

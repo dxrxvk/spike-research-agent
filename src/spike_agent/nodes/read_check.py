@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ..agents import run_read_agent
+from ..agents import run_read_agent, with_retry
 from ..state import Evidence, WorkerInput
 from ..tools import PathEscape, resolve
 
@@ -19,6 +19,10 @@ class Finding(BaseModel):
         description="Must match the conclusion: true if the lines prove the claim as worded, false if they disprove it")
 
 
+# Tool calls each check may make before it must answer. Each call resends the whole
+# conversation, so this is the main lever on a check's tokens and time. Was 15.
+MAX_TOOL_CALLS = 10
+
 RESULT = {"true": "holds", "false": "fails", "not settled": "unclear"}
 
 _SAYS_TRUE = re.compile(r"\bis true\b|\bclaim (holds|is confirmed|is correct)\b|\bconfirm(s|ed|ing)? the claim\b", re.I)
@@ -26,17 +30,22 @@ _SAYS_FALSE = re.compile(r"\bis false\b|\bis not (true|supported)\b|\bdoes not h
 
 
 def label(finding: Finding) -> tuple[str, str]:
-    """Map the model's label to a result, downgrading to unclear when its own words disagree."""
+    """Map the model's label to a result. When the label and the written conclusion disagree,
+    the conclusion decides: it is written straight after the proof and, in every such case
+    read from the eval runs, it matched the proof while the label did not. The disagreement
+    is flagged in the evidence so it stays visible and countable."""
     result = RESULT[finding.claim_is]
     text = re.sub(r"[*_`]", "", finding.conclusion)  # models bold the key word: "is **true**"
     bare = re.sub(r"[^a-z ]", "", text.lower()).strip()  # local models often answer "false."
     says_true = bare == "true" or bool(_SAYS_TRUE.search(text))
     says_false = bare == "false" or bool(_SAYS_FALSE.search(text))
-    contradicts = (result == "fails" and says_true and not says_false) or (
-        result == "holds" and says_false and not says_true)
-    if contradicts:
-        return "unclear", f"label contradicted the conclusion (said {finding.claim_is!r})"
-    return result, ""
+    if says_true == says_false:  # the conclusion says neither, or both: nothing to go on
+        return result, ""
+    said = "holds" if says_true else "fails"
+    # A "not settled" label is only overruled by a one-word conclusion, which leaves no doubt.
+    if result == said or (result == "unclear" and bare not in ("true", "false")):
+        return result, ""
+    return said, f"label contradicted the conclusion (said {finding.claim_is!r}); the conclusion decides"
 
 
 _DASH = r"[-\u2010-\u2015]"
@@ -84,9 +93,11 @@ def read_check(payload: WorkerInput) -> dict:
     from .ground_claims import notes_block  # local import: ground_claims imports this module
     task = (f"Claim {claim.id}: {claim.text}{notes_block(claim)}\n\nPlan: {claim.plan}\n\n"
             f"Repo map:\n{json.dumps(payload['repo_map'], indent=1)}")
-    finding, tokens, seconds = run_read_agent(
-        "read_check", payload["repo_path"], SYSTEM, task, Finding, max_tool_calls=15
-    )
+    # A malformed reply from the model would otherwise turn this check into "unclear", and
+    # one unclear check is enough to turn a go into needs-first.
+    (finding, tokens, seconds), _ = with_retry(f"read_check {claim.id}", lambda: run_read_agent(
+        "read_check", payload["repo_path"], SYSTEM, task, Finding, max_tool_calls=MAX_TOOL_CALLS
+    ))
     result, flag = label(finding)
     proof = f"{finding.proof}\n\nConclusion: {finding.conclusion}" + (f" [{flag}]" if flag else "")
     return {"evidence": [Evidence(claim_id=claim.id, result=result,

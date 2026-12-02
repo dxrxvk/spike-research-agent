@@ -21,7 +21,9 @@ intake → map_repo → extract_claims → plan_checks → approve_plan → read
 | `merge_evidence` | Combines results; disagreeing results for one claim become unclear | No |
 | `verdict` | Applies a fixed rule for the call, then a model writes up reasons and gaps | Rule + write-up |
 
-`map_repo`, `extract_claims` and `plan_checks` are each retried once if the model returns something unusable, since one bad reply there would end the run.
+`map_repo`, `extract_claims`, `plan_checks` and each `read_check` are retried once if the model returns something unusable. One bad reply in the opening steps would end the run, and one crashed check is enough to turn a go into needs-first.
+
+Each check writes its proof, then a one-sentence conclusion, then a label. When the label and the conclusion disagree, the conclusion decides and the evidence is flagged.
 
 The call itself is a rule in `nodes/verdict.py`, so a persuasive write-up cannot change it:
 
@@ -93,13 +95,14 @@ Scores come from plain code. No model judges a result.
 
 ```sh
 uv run python -m evals.verify                       # check every case's label by code search
-uv run python -m evals.run --subset quick --repeat 1 # 12 fixed cases, about 2.5 hours locally
+uv run python -m evals.run --subset mini --repeat 1  # 6 fixed cases, about 40 minutes locally
+uv run python -m evals.run --subset quick --repeat 1 # 12 fixed cases, about 80 minutes locally
 uv run python -m evals.run --source click           # run one source, 3 repeats per case
 uv run python -m evals.run --profile anthropic --features "grounding,docs"
 uv run python -m evals.run --resume evals/results/<file>.jsonl   # carry on a stopped run
 ```
 
-The full set takes about 9 hours per repeat on a local model. `--subset quick` runs one pair from each public source plus four ticketing cases, always the same 12, so short runs can be compared. A long run stalls when a laptop sleeps; on macOS prefix the command with `caffeinate -i`.
+The full set takes about 9 hours per repeat on a local model. `--subset quick` runs one pair from each public source plus four ticketing cases, always the same 12, so short runs can be compared. `--subset mini` is six of those (three go, three no-go) for a fast check that a change has not broken anything; each case is worth 17 points, so it cannot show small differences. Times assume mains power: on a low battery a run takes roughly twice as long. A long run stalls when a laptop sleeps; on macOS prefix the command with `caffeinate -i`.
 
 `evals/cases.yaml` holds 47 cases across five sources:
 
@@ -120,13 +123,13 @@ Each run reports:
 - **anchor recall**: the evidence cites the lines that hold the real reason
 - **citation validity**: cited `path:line` references exist
 - **unclear rate**: share of checks that could not decide
-- **contradictions** and **worker errors**: labels that disagree with their own proof, and checks that crashed
+- **contradictions** and **worker errors**: labels that disagreed with their own conclusion (the conclusion decides), and checks that still crashed after a retry
 
 Each case runs on its own clone under `.spike/eval-repos/`, so source repos are never touched. Scores go to `evals/results/` as JSON lines. Beside each scores file, a `-details.jsonl` file keeps what every run said (repo map, claims, proof and verdict reasons), so a wrong call can be traced to the claim or check that caused it.
 
 ## Known limits
 
-- **Local models make mistakes the guards only partly catch.** On `gpt-oss:20b`, claims have named code that does not exist and checks have mislabelled their own proof. The verdict is more reliable on Claude.
+- **Local models make mistakes the guards only partly catch.** On `gpt-oss:20b`, claims have named code that does not exist and checks have mislabelled their own proof or returned malformed replies. The verdict is more reliable on Claude.
 - **Local runs are slow.** One run takes 13 to 20 minutes on a laptop, because Ollama handles one request at a time.
 - **The symbol index covers Python only.** Other languages get a text search.
 - **The index is cached per commit.** With uncommitted changes in the target repo, it can describe older code than the checks read.

@@ -40,6 +40,7 @@ def run_case(case: dict, repo: Path, repeat: int = 1) -> tuple[dict, dict]:
     from spike_agent.graph import build
 
     from .score import score
+    from .tokens import TokenTally
 
     serde = JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_TYPES)
     graph = build(checkpointer=InMemorySaver(serde=serde))
@@ -48,6 +49,8 @@ def run_case(case: dict, repo: Path, repeat: int = 1) -> tuple[dict, dict]:
                      name=f"eval:{case['id']}", tags=("eval", f"source:{case['source']}"),
                      case=case["id"], source=case["source"],
                      expected=case["expected_call"], repeat=repeat)
+    tally = TokenTally()
+    cfg["callbacks"] = [tally]
     t0 = time.monotonic()
     error, values = None, {}
     try:
@@ -67,7 +70,7 @@ def run_case(case: dict, repo: Path, repeat: int = 1) -> tuple[dict, dict]:
     row.update(case=case["id"], source=case["source"], expected=case["expected_call"], error=error,
                claims=len(values.get("claims", [])), map_attempts=values.get("map_attempts"),
                seconds=round(time.monotonic() - t0, 1))
-    return row, details(case, repeat, values, error)
+    return row, details(case, repeat, values, error) | {"tokens_by_node": tally.summary()}
 
 
 def details(case: dict, repeat: int, values: dict, error: str | None) -> dict:
@@ -80,7 +83,7 @@ def details(case: dict, repeat: int, values: dict, error: str | None) -> dict:
         "claims": [c.model_dump(include={"id", "text", "critical", "approved", "plan", "grounding"})
                    for c in values.get("claims", [])],
         "dropped_claims": values.get("dropped_claims", []),
-        "evidence": [e.model_dump(include={"claim_id", "result", "proof"})
+        "evidence": [e.model_dump(include={"claim_id", "result", "proof", "tokens", "seconds"})
                      for e in values.get("evidence", [])],
         "verdict": verdict.model_dump() if verdict else None,
     }

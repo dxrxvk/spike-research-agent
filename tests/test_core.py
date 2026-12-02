@@ -127,20 +127,44 @@ def test_warns_when_ollama_prompt_nears_context(capsys):
     ("The claim is true: load() takes no arguments.", "true", "holds"),
     ("The claim is false: no such field exists.", "false", "fails"),
     ("Reading cannot settle this without a test run.", "not settled", "unclear"),
-    # the Event_ticketing failure: proof says true, label says false
-    ("Therefore the claim is true.", "false", "unclear"),
-    ("Thus, confirming the claim.", "false", "unclear"),
-    ("The claim is false.", "true", "unclear"),
-    ("Therefore the claim is **true**.", "false", "unclear"),
-    # second Event_ticketing run: one-word conclusions that disagree with the label
-    ("false", "true", "unclear"),
-    ("False.", "true", "unclear"),
-    ("true", "false", "unclear"),
+    # label and conclusion disagree: the conclusion decides, and the result is flagged
+    ("Therefore the claim is true.", "false", "holds"),
+    ("Thus, confirming the claim.", "false", "holds"),
+    ("The claim is false.", "true", "fails"),
+    ("Therefore the claim is **true**.", "false", "holds"),
+    ("false", "true", "fails"),
+    ("False.", "true", "fails"),
+    ("true", "false", "holds"),
     ("False", "false", "fails"),
+    # "not settled" is only overruled by a one-word conclusion
+    ("true", "not settled", "holds"),
+    ("The claim is true if the tests pass, which reading cannot show.", "not settled", "unclear"),
+    # a conclusion that says both, or neither, leaves the label alone
+    ("It is true the field exists, but the claim is false.", "true", "holds"),
+    ("The lines are shown above.", "false", "fails"),
 ])
 def test_label_follows_conclusion_and_catches_contradictions(conclusion, claim_is, expected):
     f = Finding(proof="x.py:1 ...", conclusion=conclusion, claim_is=claim_is)
-    assert label(f)[0] == expected
+    result, flag = label(f)
+    assert result == expected
+    agree = {"true": "holds", "false": "fails", "not settled": "unclear"}[claim_is] == expected
+    assert bool(flag) != agree and (agree or flag.startswith("label contradicted"))
+
+
+def test_read_check_retries_a_malformed_reply(monkeypatch, repo):
+    from spike_agent.nodes import read_check as RC
+    calls = []
+
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) == 1:
+            raise ValueError("read_check: model did not return a valid Finding")
+        return Finding(proof="a.py:1 x", conclusion="true", claim_is="true"), 10, 1.0
+
+    monkeypatch.setattr(RC, "run_read_agent", flaky)
+    claim = Claim(id="c1", text="t", source="s", critical=True)
+    out = RC.read_check({"claim": claim, "repo_path": str(repo), "repo_map": {}})
+    assert len(calls) == 2 and out["evidence"][0].result == "holds"
 
 
 def test_check_citations(repo):
@@ -399,6 +423,9 @@ def test_eval_subsets_name_real_cases():
     assert len(quick) == 12
     assert {c["source"] for c in quick} == {"click", "httpx", "fea-bench", "nocode-bench", "ticketing"}
     assert {c["expected_call"] for c in quick} == {"go", "no-go", "needs-first"}
+    mini = select(cases, SUBSETS["mini"])
+    assert sorted(c["expected_call"] for c in mini) == ["go"] * 3 + ["no-go"] * 3
+    assert all(c in quick for c in mini)  # mini results can be read against quick ones
     with pytest.raises(ValueError, match="nope"):
         select(cases, ["nope"])
 
@@ -412,7 +439,8 @@ def test_eval_details_keep_claims_and_proof():
     d = details(case, 2, values, None)
     assert d["claims"][0] == {"id": "c1", "text": "t", "critical": True, "approved": False,
                               "plan": "", "grounding": ["note"]}
-    assert d["evidence"] == [{"claim_id": "c1", "result": "fails", "proof": "a.py:1 shows it"}]
+    assert d["evidence"] == [{"claim_id": "c1", "result": "fails", "proof": "a.py:1 shows it",
+                              "tokens": 0, "seconds": 0.0}]
     assert d["verdict"] is None and d["repeat"] == 2 and d["dropped_claims"] == []
     assert details(case, 1, {}, "boom")["claims"] == []  # a run that crashed before any claims
 
