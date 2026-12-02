@@ -31,3 +31,23 @@ profiles:
     red_team:        {provider: ollama, model: gpt-oss:20b, effort: high}
     verdict:         {provider: ollama, model: gpt-oss:20b, effort: medium}
     judge:           {provider: ollama, model: gpt-oss:20b, effort: medium}
+
+  ollama-qwen32:
+    map_repo:        {provider: ollama, model: qwen3:32b, effort: medium}
+    extract_claims:  {provider: ollama, model: qwen3:32b, effort: high}
+    plan_checks:     {provider: ollama, model: qwen3:32b, effort: medium}
+    read_check:      {provider: ollama, model: qwen3:32b, effort: medium}
+    spike:           {provider: ollama, model: qwen3:32b, effort: high}
+    red_team:        {provider: ollama, model: qwen3:32b, effort: high}
+    verdict:         {provider: ollama, model: qwen3:32b, effort: medium}
+    judge:           {provider: ollama, model: qwen3:32b, effort: medium}
+
+  ollama-gemma31:
+    map_repo:        {provider: ollama, model: gemma4:31b, effort: medium}
+    extract_claims:  {provider: ollama, model: gemma4:31b, effort: high}
+    plan_checks:     {provider: ollama, model: gemma4:31b, effort: medium}
+    read_check:      {provider: ollama, model: gemma4:31b, effort: medium}
+    spike:           {provider: ollama, model: gemma4:31b, effort: high}
+    red_team:        {provider: ollama, model: gemma4:31b, effort: high}
+    verdict:         {provider: ollama, model: gemma4:31b, effort: medium}
+    judge:           {provider: ollama, model: gemma4:31b, effort: medium}

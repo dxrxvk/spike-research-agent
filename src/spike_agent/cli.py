@@ -52,15 +52,20 @@ def _ask(claims: list[dict]) -> dict:
     return decision
 
 
-def _drive(graph, config, inp):
+def _drive(graph, config, inp, approve_all: bool = False) -> dict:
     while True:
         graph.invoke(inp, config)
         snap = graph.get_state(config)
         pending = [i for t in snap.tasks for i in t.interrupts]
         if not pending:
             break
-        inp = Command(resume=_ask(pending[0].value["claims"]))
-    _print(snap.values)
+        if approve_all:
+            ids = [c["id"] for c in pending[0].value["claims"]]
+            print(f"approving all {len(ids)} planned checks: {' '.join(ids)}")
+            inp = Command(resume={"approve": "all"})
+        else:
+            inp = Command(resume=_ask(pending[0].value["claims"]))
+    return snap.values
 
 
 def _print(values: dict):
@@ -84,8 +89,15 @@ def main(argv: list[str] | None = None):
     r.add_argument("--repo", required=True)
     r.add_argument("hypothesis", nargs="?", help="one line; omit and use --rfc for a file")
     r.add_argument("--rfc", type=Path, help="markdown file with the RFC or plan")
+    r.add_argument("--approve-all", action="store_true",
+                   help="approve every planned check without asking (for unattended runs)")
     s = sub.add_parser("resume")
     s.add_argument("thread_id")
+    s.add_argument("--approve-all", action="store_true")
+    c = sub.add_parser("recheck", help="re-run saved ideas and report verdicts that changed")
+    c.add_argument("--repo", required=True)
+    c.add_argument("--ideas", type=Path, required=True, help="folder with one .md file per idea")
+    c.add_argument("--force", action="store_true", help="run every idea, even if its files are unchanged")
     a = p.parse_args(argv)
 
     graph = _graph()
@@ -97,10 +109,20 @@ def main(argv: list[str] | None = None):
             sys.exit("give a hypothesis or --rfc FILE")
         tid = str(uuid.uuid4())
         print(f"thread {tid}")
-        _drive(graph, run_config(tid, repo=Path(a.repo).expanduser().resolve().name),
-               {"hypothesis": hyp, "repo_path": a.repo})
+        _print(_drive(graph, run_config(tid, repo=Path(a.repo).expanduser().resolve().name),
+                      {"hypothesis": hyp, "repo_path": a.repo}, a.approve_all))
+    elif a.cmd == "resume":
+        _print(_drive(graph, run_config(a.thread_id, resumed=True), None, a.approve_all))
     else:
-        _drive(graph, run_config(a.thread_id, resumed=True), None)
+        from .recheck import recheck
+
+        repo = Path(a.repo).expanduser().resolve()
+
+        def run(text: str, tid: str) -> dict:
+            cfg = run_config(tid, name=f"recheck:{tid}", tags=("recheck",), repo=repo.name)
+            return _drive(graph, cfg, {"hypothesis": text, "repo_path": str(repo)}, approve_all=True)
+
+        sys.exit(recheck(repo, a.ideas.expanduser().resolve(), a.force, run))
 
 
 if __name__ == "__main__":
