@@ -5,7 +5,8 @@ and reports verdicts that changed since the last recheck. An idea is skipped whe
 its text nor the files its last repo map named have changed; --force runs it anyway.
 
 History is kept in this project at .spike/recheck/<repo name>.jsonl, never in the target
-repo. Exits 1 when any verdict changed, so a cron job or CI step can notify on it."""
+repo. Exits 1 when any verdict changed or any idea failed to reach a verdict, so a cron job
+or CI step notices both."""
 
 import hashlib
 import json
@@ -61,7 +62,7 @@ def recheck(repo: Path, ideas: Path, force: bool, run) -> int:
         raise SystemExit(f"no .md ideas in {ideas}")
     HISTORY.mkdir(parents=True, exist_ok=True)
     hist = HISTORY / f"{repo.name}.jsonl"
-    last, sha, flips = load_last(hist), head(repo), []
+    last, sha, flips, failed = load_last(hist), head(repo), [], []
 
     for p in paths:
         name, text = p.stem, p.read_text()
@@ -84,6 +85,7 @@ def recheck(repo: Path, ideas: Path, force: bool, run) -> int:
             f.write(json.dumps(row) + "\n")
         before = prev["call"] if prev else None
         if error or not v:
+            failed.append(name)
             print(f"{name}: no verdict ({error or 'run ended early'}), thread {tid}")
         elif before and before != v.call:
             flips.append((name, before, v.call))
@@ -92,5 +94,5 @@ def recheck(repo: Path, ideas: Path, force: bool, run) -> int:
         else:
             print(f"{name}: {v.call}" + ("" if before else " (first run)"))
 
-    print(f"\n{len(flips)} verdict(s) changed. History: {hist}")
-    return 1 if flips else 0
+    print(f"\n{len(flips)} verdict(s) changed, {len(failed)} idea(s) without a verdict. History: {hist}")
+    return 1 if flips or failed else 0

@@ -56,7 +56,18 @@ uv run spike run --repo ~/code/my-project --rfc proposal.md
 uv run spike resume <thread-id>
 ```
 
-The target repo needs at least one commit. At the approval step, press Enter to approve every check, or type something like `approve c1 c3 drop c2`. Runs are saved to `.spike/checkpoints.sqlite`, so an interrupted run can be resumed by its thread id.
+The target repo needs at least one commit. At the approval step, press Enter to approve every check, or type something like `approve c1 c3 drop c2`. Add `--approve-all` to `run` or `resume` to skip the question for unattended runs. Runs are saved to `.spike/checkpoints.sqlite`, so an interrupted run can be resumed by its thread id.
+
+### Rechecking saved ideas
+
+```sh
+uv run spike recheck --repo ~/code/my-project --ideas ideas/
+uv run spike recheck --repo ~/code/my-project --ideas ideas/ --force
+```
+
+`recheck` re-runs every idea in a folder (one `.md` file per idea) with all checks approved, and reports any verdict that changed since the last recheck. An idea is skipped when its text is unchanged and none of the files its last repo map named have changed between that run's commit and `HEAD`; `--force` runs every idea. The skip rule only looks at committed code and the files the last map listed, so uncommitted edits or new files elsewhere do not trigger a rerun.
+
+History is kept in this project at `.spike/recheck/<repo name>.jsonl`, never in the target repo. The command exits 1 when a verdict changed or an idea failed to reach a verdict, so a cron job or CI step can alert on either.
 
 ## Configuration: `models.yaml`
 
@@ -144,7 +155,8 @@ src/spike_agent/
   agents.py           the shared read-only agent used by map_repo and read_check
   tools.py            list_dir, read_file and grep, confined to the target repo
   state.py            Claim, Evidence, Verdict and the run state
-  cli.py              spike run / spike resume
+  cli.py              spike run / spike resume / spike recheck
+  recheck.py          re-runs saved ideas and reports changed verdicts
   nodes/              one file per step
 evals/
   cases.yaml          cases and pairs
@@ -152,7 +164,7 @@ evals/
   run.py, score.py    runner and scoring
   verify.py           label checker
   patches/            feature patches for the benchmark cases
-tests/test_core.py    unit tests, no model calls
+tests/                unit tests, no model calls
 models.yaml           profiles and features
 ```
 
