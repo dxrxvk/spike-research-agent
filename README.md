@@ -201,9 +201,9 @@ uv run python -m factory.gate ticket --ticket T1 --worktree .claude/worktrees/T1
 uv run python -m factory.compare factory/baseline/bugloc-ollama.jsonl NEW.jsonl --metric hit1
 ```
 
-A change passes the ticket run when errored runs do not rise and the ticket's score does not
-fall below its baseline. The paths in `factory/protected.txt` (verdict rule, eval cases,
-scoring, the factory itself) are off limits to a ticket. A failed stage goes back to the
+A change passes the ticket run when it covers the same cases and repeats as the baseline,
+errored runs do not rise and the ticket's score does not fall below its baseline. The paths
+in `factory/protected.txt` (verdict rule, eval cases, runners, scoring, the factory itself) are off limits to a ticket. A failed stage goes back to the
 builder once; a second failure stops the line. Records of each ticket are kept in
 `factory/runs/<ticket>/`.
 

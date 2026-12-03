@@ -18,7 +18,8 @@ def summary(hits, errors=0):
 
 def test_summary_counts_score_errors_and_steady_cases():
     s = summary([True, True, True, True, False, True], errors=1)
-    assert (s["runs"], s["errors"], s["cases"], s["steady_cases"]) == (6, 1, 2, 1)
+    assert (s["runs"], s["errors"], s["cases"], s["steady_cases"]) == (6, 1, 2, 0)
+    assert summary([True, True, True, False, False, False])["steady_cases"] == 2
     assert round(s["score"], 2) == 0.83
 
 
@@ -40,6 +41,15 @@ def test_score_drop_fails_unless_inside_band():
     base, new = summary([True] * 6), summary([True] * 5 + [False])
     assert compare.verdict(base, new)
     assert compare.verdict(base, new, band=0.2) == []
+
+
+def test_short_or_different_run_fails():
+    base = summary([True] * 6)
+    assert compare.verdict(base, summary([True] * 3))            # a whole case missing
+    assert compare.verdict(base, summary([True] * 5))            # one repeat missing
+    extra = compare.summarise(rows([True] * 6) + [{"case": "new", "hit1": True}], "hit1")
+    assert compare.verdict(base, extra)                          # a case the baseline never had
+    assert compare.verdict(base, summary([True] * 6)) == []
 
 
 def test_empty_results_fail():
@@ -64,5 +74,6 @@ def test_protected_paths():
 
 def test_protected_file_lists_the_targets_a_builder_could_move():
     patterns = protected_patterns()
-    for path in ("src/spike_agent/nodes/verdict.py", "evals/cases.yaml", "evals/score.py", "factory/"):
+    for path in ("src/spike_agent/nodes/verdict.py", "evals/cases.yaml", "evals/score.py",
+                 "evals/run.py", "trial/bugloc/run.py", "factory/"):
         assert path in patterns
