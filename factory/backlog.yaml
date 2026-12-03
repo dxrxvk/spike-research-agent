@@ -1,0 +1,40 @@
+# The factory's tickets, in order. One change each, stated with the evidence behind it.
+# `run` is the ticket run: only the cases this ticket should fix. It executes inside the
+# builder's worktree; {out} is replaced with the path the results must be written to.
+# Pass rule (factory/compare.py): errored runs fall by at least `min_error_drop`, and
+# `metric` is not below the baseline by more than `band`.
+base_branch: factory   # ticket branches are cut from here; change to main once factory is merged
+
+tickets:
+  - id: T1
+    title: Stop at the tool-call limit and ask for an answer
+    change: >
+      In src/spike_agent/agents.py, when a read-only agent has used its tool-call limit,
+      leave the loop and go to the existing fallback that asks the model to return its
+      findings in the required format, instead of running on to the 50-step cut-off.
+    evidence: >
+      Bug trial of 3 Dec (factory/baseline/bugloc-ollama.jsonl): 11 of 30 runs errored.
+      Most were GraphRecursionError ("Recursion limit of 50 reached"), the rest
+      "model did not return a valid Localisation". The same harness runs every read check
+      in the spike agent, where one failed check turns a go into needs-first.
+    expect: Errored runs fall sharply. The hit rate should not fall.
+    run: uv run python -m trial.bugloc.run --repeat 3 --profile ollama --out {out}
+    baseline: factory/baseline/bugloc-ollama.jsonl
+    metric: hit1
+    min_error_drop: 5
+    band: 0.0
+
+  - id: T2
+    title: Find why go and no-go cases drift to needs-first
+    change: To be written after T1, since T1 may remove part of the cause.
+    evidence: Eval run of 2 Dec, where five cases that should have been go or no-go came back needs-first.
+    status: not ready
+
+  - id: T3
+    title: Rebase worktree-docs-steps and keep or drop each feature on scores
+    change: To be written.
+    status: not ready
+
+unprioritised:
+  - Red team, a step that argues the evidence does not prove the claim
+  - Regression gate, once a case set with a steady baseline exists (see the Notion page)

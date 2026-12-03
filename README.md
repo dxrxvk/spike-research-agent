@@ -173,3 +173,42 @@ models.yaml           profiles and features
 ```sh
 uv run pytest
 ```
+
+## Factory
+
+Changes to the agent go through a staged line, one ticket at a time. Tickets live in
+`factory/backlog.yaml`.
+
+```
+ticket → plan → you approve → build (own worktree) → fast checks → review → ticket run → you approve → merge
+```
+
+| Stage | Who | Time |
+|---|---|---|
+| Plan | `factory-planner` agent, read-only | minutes |
+| Build | `factory-builder` agent, in `.claude/worktrees/<ticket>` | minutes |
+| Fast checks | `factory/gate.py fast`: unit tests, `evals.verify`, no protected file in the diff | seconds |
+| Review | `factory-reviewer` agent, sees only the ticket and the diff | minutes |
+| Ticket run | `factory/gate.py ticket`: the ticket's own cases against a saved baseline | 30 to 90 minutes |
+
+In Claude Code, `/factory T1` runs the line and stops at the two approvals, and
+`/factory resume T1` carries on after a break. The gate stages are plain code and also run
+by hand:
+
+```bash
+uv run python -m factory.gate fast   --ticket T1 --worktree .claude/worktrees/T1
+uv run python -m factory.gate ticket --ticket T1 --worktree .claude/worktrees/T1
+uv run python -m factory.compare factory/baseline/bugloc-ollama.jsonl NEW.jsonl --metric hit1
+```
+
+A change passes the ticket run when errored runs do not rise and the ticket's score does not
+fall below its baseline. The paths in `factory/protected.txt` (verdict rule, eval cases,
+scoring, the factory itself) are off limits to a ticket. A failed stage goes back to the
+builder once; a second failure stops the line. Records of each ticket are kept in
+`factory/runs/<ticket>/`.
+
+There is no regression gate yet: the line does not check cases outside a ticket's own.
+
+`trial/bugloc/` holds a trial of a narrower task, bug localisation: given an issue, name the
+file the fix touched. `mine.py` builds cases from merged fix pull requests, and `run.py`
+runs them through the read-only agent.
