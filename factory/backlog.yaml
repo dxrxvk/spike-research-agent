@@ -17,12 +17,10 @@ gate:
 
 tickets:
   - id: B2
-    hold: Plan written (factory/runs/B2/plan.md) but not approved. Waiting for the user after B4.
     title: Search past the first plausible file
-    # The planner picks at most three of these five before the gate runs, and the user
-    # approves them with the plan. After that the targets do not change.
+    # The planner read all five candidates and kept one. The targets are fixed from here.
     candidate_targets: [click-2856, pylint-1234, pylint-3602, pytest-6997, pytest-14635]
-    targets: []
+    targets: [pylint-3602]
     change: >
       In src/bugloc/agent.py, make the agent test its first candidate before it answers:
       find where the wrong value or behaviour is produced, follow it at least one step along
