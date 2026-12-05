@@ -78,7 +78,7 @@ Tests: 101 passed in the worktree. Against the old code, 7 of the new tests fail
 ## What merging does
 
 - Adds the code change and its unit tests.
-- Makes this gate run the new baseline in `factory/baseline/`; the previous one is kept beside it.
+- Leaves the baseline as it is. This run scored 67% against 68%, inside the allowance, and the higher bar is kept.
 - Adds the run record in `factory/runs/B4/` (plan, review, gate results, status).
 
 Traces of the gate run are in LangSmith under the tag `ticket:B4`.

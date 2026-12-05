@@ -36,8 +36,9 @@ tickets:
       The chosen targets turn right. No case right on every baseline repeat turns wrong.
       A gate stays under about $0.80.
 
-# Baseline after B4 (42 cases x 3 on Haiku 5.5): 84 of 126 runs right, no errors. Earlier
-# baselines on this set are kept as bugloc-anthropic-before-B3.jsonl (82) and -before-B4.jsonl (86). Held-back set (16 cases, never used by a ticket): 22 of 48.
+# Baseline after B3 merged on 5 Dec (42 cases x 3 on Haiku 5.5): 86 of 126 runs right, no
+# errors. The first baseline on this set (82 of 126) is kept as bugloc-anthropic-before-B3.jsonl.
+# B4's gate run scored 84, inside the allowance, so the baseline stayed at 86: it only moves up. Held-back set (16 cases, never used by a ticket): 22 of 48.
 # A candidate becomes a ticket only when the user says so.
 candidates: []
 
@@ -50,7 +51,8 @@ closed:
       Passed the gate on 5 Dec and went out as a pull request. 84 of 126 runs right against 86,
       inside the allowance, no errors, no solid case lost. One shaky case (seaborn-2502) went
       from 2 of 3 to 0 of 3 by swapping the order of two files, which this change cannot
-      affect. Held-back cases: 23 of 48 against 22. The unit tests carry the proof.
+      affect. Held-back cases: 23 of 48 against 22. The unit tests carry the proof. The baseline
+      stayed at 86, since it only moves up.
   - id: B3
     title: Reject an answer that is not a path in the repo and ask again
     branch: ticket-B3
