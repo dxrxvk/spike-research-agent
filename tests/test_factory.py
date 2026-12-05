@@ -140,7 +140,7 @@ def test_protected_file_lists_the_targets_a_builder_could_move():
 def _sample_run(passed: bool = True) -> tuple[dict, dict, str, str, dict]:
     summary = compare.summarise(case_rows({"a": [True] * 3, "b": [False] * 3}), "hit1")
     slim = {k: v for k, v in summary.items() if k not in ("case_runs", "case_hits")}
-    status = {"stages": [{"stage": "gate", "passed": False},
+    status = {"stages": [{"stage": "review", "passed": True}, {"stage": "gate", "passed": False},
                          {"stage": "gate", "passed": passed, "baseline": slim, "new": slim,
                           "targets": ["b"], "changed": ["b: wrong -> right (0 of 3 to 3 of 3)"]}]}
     ticket = {"id": "X1", "title": "Do the thing", "change": "Change\n  one thing.", "evidence": "It fails."}
@@ -164,7 +164,7 @@ def test_pr_description_is_built_from_the_run_record():
     assert "Held-back" not in body
     ticket, status, plan, review, cfg = _sample_run()
     assert "## Held-back cases (report only)" in pr.render(ticket, status, plan, review, cfg,
-                                                           (status["stages"][1]["baseline"],) * 2)[1]
+                                                           (status["stages"][2]["baseline"],) * 2)[1]
 
 
 def test_no_pr_for_a_ticket_that_failed_the_gate():
@@ -176,6 +176,23 @@ def test_no_pr_for_a_ticket_that_failed_the_gate():
     ticket, _, plan, review, cfg = _sample_run()
     with pytest.raises(SystemExit):
         pr.render(ticket, {"stages": []}, plan, review, cfg)
+
+
+def test_no_pr_without_an_approved_review_or_with_missing_sections():
+    import pytest
+
+    from factory import pr
+    ticket, status, plan, review, cfg = _sample_run()
+    unreviewed = {"stages": [s for s in status["stages"] if s["stage"] != "review"]}
+    rejected = {"stages": [{"stage": "review", "passed": False}, *unreviewed["stages"]]}
+    for bad in (unreviewed, rejected):
+        with pytest.raises(SystemExit):
+            pr.render(ticket, bad, plan, review, cfg)
+    with pytest.raises(SystemExit):
+        pr.render(ticket, status, plan, "no verdict here", cfg)
+    with pytest.raises(SystemExit):
+        pr.render(ticket, status, "no change section", review, cfg)
+    assert "profile" not in pr.render(ticket, status, plan, review, {**cfg, "run": "run-evals"})[1].split("## Plan")[0]
 
 
 def test_markdown_section_extraction():

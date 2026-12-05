@@ -47,8 +47,15 @@ def render(ticket: dict, status: dict, plan: str, review: str, gate_cfg: dict,
     gate = last_stage(status, "gate")
     if not gate or not gate.get("passed"):
         raise SystemExit(f"{ticket['id']} has no passed gate in its status; a failed ticket gets no pull request")
+    reviewed = last_stage(status, "review")
+    if not reviewed or not reviewed.get("passed"):
+        raise SystemExit(f"{ticket['id']} has no approved review in its status; no pull request without one")
+    if not section(plan, "Change") or not section(review, "Verdict"):
+        raise SystemExit(f"{ticket['id']}: plan.md needs a Change section and review.md a Verdict section")
     metric, price = gate_cfg["metric"], gate_cfg.get("price_per_mtok")
     targets = gate.get("targets") or []
+    m = re.search(r"--profile\s+(\S+)", gate_cfg.get("run", ""))
+    profile = f" on the `{m.group(1)}` profile" if m else ""
     out = [f"## Ticket {ticket['id']}: {ticket['title']}", ""]
     if ticket.get("change"):
         out += [one_line(ticket["change"]), ""]
@@ -56,8 +63,8 @@ def render(ticket: dict, status: dict, plan: str, review: str, gate_cfg: dict,
         out += [f"**Evidence:** {one_line(ticket['evidence'])}", ""]
     out += [f"**Targets:** {', '.join(f'`{t}`' for t in targets) if targets else 'none named'}", "",
             "## Gate: PASS", "",
-            f"Every bug case with repeats on the `{gate_cfg['run'].split('--profile ')[-1].split()[0]}` profile, "
-            "compared case by case with the baseline. Scored by plain code.", "",
+            f"Every bug case with repeats{profile}, compared case by case with the baseline. "
+            "Scored by plain code.", "",
             compare.table(gate["baseline"], gate["new"], metric, price), ""]
     changed = gate.get("changed") or []
     out += ["Cases that changed:", *[f"- {c}" for c in changed], ""] if changed else ["No case changed status.", ""]
@@ -87,9 +94,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--heldout", type=Path, help="held-back results for this ticket, to include as a report")
     a = p.parse_args(argv)
     run = HERE / "runs" / a.ticket
-    read = lambda name: (run / name).read_text() if (run / name).exists() else ""  # noqa: E731
-    if not (run / "status.json").exists():
-        raise SystemExit(f"No run record at {run.relative_to(ROOT)}")
+    missing = [n for n in ("status.json", "plan.md", "review.md") if not (run / n).exists()]
+    if missing:
+        raise SystemExit(f"{run.relative_to(ROOT)} is missing {', '.join(missing)}")
+    read = lambda name: (run / name).read_text()  # noqa: E731
     gate_cfg = backlog()["gate"]
     held = None
     if a.heldout:

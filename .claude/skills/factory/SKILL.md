@@ -48,6 +48,9 @@ from the first stage that has not passed.
    - Push `ticket-<ticket>` and open the pull request against the base branch with
      `gh pr create --base <base_branch> --head ticket-<ticket> --title "<title>" --body-file factory/runs/<ticket>/pr.md`.
      Use the account the user named for pull requests, for that command only.
+   - Then delete the tracked files of `factory/runs/<ticket>/` from the main checkout (keep
+     `logs/`, which is ignored). The pull request now carries them, and git would refuse to
+     fast-forward over untracked copies after the merge.
 10. **Approval 2 is the merge.** Give the user the pull request link and stop. The user reads
     it and merges it on GitHub. Never merge it yourself and never record the approval.
 11. **After the merge** (`/factory resume <ticket>`): confirm the pull request is merged,
