@@ -1,0 +1,12 @@
+{
+ "ticket": "B1",
+ "stages": [
+  {
+   "stage": "plan",
+   "passed": true,
+   "at": "2026-12-05 17:30:40",
+   "approved_by": "user",
+   "plan": "factory/runs/B1/plan.md"
+  }
+ ]
+}

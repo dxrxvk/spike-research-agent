@@ -238,7 +238,8 @@ passes the gate when:
 
 - the run covers the same cases and repeats as the baseline;
 - errored runs do not rise and the overall score does not fall;
-- no case outside the ticket's targets goes from right to wrong;
+- no case outside the ticket's targets that was right on every baseline repeat goes wrong
+  (a case right on only some repeats can flip by chance, so it counts through the score);
 - every case the ticket names as a target ends up right.
 
 The paths in `factory/protected.txt` (eval cases, runners, scoring, `models.yaml`, the factory

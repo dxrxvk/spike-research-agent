@@ -84,6 +84,17 @@ def test_regression_outside_targets_fails_and_names_the_case():
                                         "c: wrong -> right (0 of 3 to 3 of 3)"]
 
 
+def test_shaky_case_flipping_is_not_a_regression_on_its_own():
+    base = compare.summarise(case_rows({"solid": [True] * 3, "shaky": [True, True, False]}), "hit1")
+    new = compare.summarise(case_rows({"solid": [True] * 3, "shaky": [True, False, False]}), "hit1")
+    assert compare.solid(base, "solid") and not compare.solid(base, "shaky")
+    reasons = compare.verdict(base, new)
+    assert len(reasons) == 1 and "score fell" in reasons[0]          # caught by the score, not as a regression
+    assert compare.verdict(base, new, band=0.2) == []
+    broken = compare.summarise(case_rows({"solid": [True, False, False], "shaky": [True, True, False]}), "hit1")
+    assert any("regression: solid" in r for r in compare.verdict(base, broken, band=0.5))
+
+
 def test_target_must_end_up_right():
     base = compare.summarise(case_rows({"a": [True] * 3, "b": [False] * 3}), "hit1")
     still_wrong = compare.summarise(case_rows({"a": [True] * 3, "b": [True, False, False]}), "hit1")

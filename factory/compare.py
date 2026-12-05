@@ -12,7 +12,9 @@ Pass rule:
 - the new file covers the same cases with at least as many runs each;
 - errored runs fall by at least --min-error-drop (default 0, so they must not rise);
 - the score is not below the baseline by more than --band;
-- no case outside the ticket's targets goes from right to wrong (a regression);
+- no case outside the ticket's targets that was right on every baseline repeat goes wrong
+  (a regression); a case that was right on only some repeats can flip by chance, so it is
+  judged through the overall score;
 - every --target case is right in the new file (the fix did what it claimed).
 Exit code 0 on pass, 1 on fail.
 """
@@ -51,6 +53,11 @@ def right(s: dict, case: str) -> bool:
     return 2 * s["case_hits"].get(case, 0) > s["case_runs"].get(case, 0)
 
 
+def solid(s: dict, case: str) -> bool:
+    """Every repeat of the case was true on the metric."""
+    return s["case_runs"].get(case, 0) > 0 and s["case_hits"].get(case, 0) == s["case_runs"][case]
+
+
 def tally(s: dict, case: str) -> str:
     return f"{s['case_hits'].get(case, 0)} of {s['case_runs'].get(case, 0)}"
 
@@ -84,7 +91,9 @@ def verdict(base: dict, new: dict, band: float = 0.0, min_error_drop: int = 0,
     if new["score"] < base["score"] - band - 1e-9:
         reasons.append(f"score fell from {base['score']:.0%} to {new['score']:.0%} (allowed drop {band:.0%})")
     for case in sorted(base["case_runs"]):
-        if case not in targets and right(base, case) and case in new["case_runs"] and not right(new, case):
+        # Only a case that was right on every baseline repeat is guarded on its own. One that was
+        # right on some repeats can flip by chance, so it counts through the overall score instead.
+        if case not in targets and solid(base, case) and case in new["case_runs"] and not right(new, case):
             reasons.append(f"regression: {case} went from right to wrong ({tally(base, case)} to {tally(new, case)})")
     for case in targets:
         if case not in base["case_runs"]:
