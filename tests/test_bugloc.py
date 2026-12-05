@@ -1,8 +1,10 @@
 """The localiser's check of the model's answer against the repo. No model is called."""
+from pathlib import Path
+
 import pytest
 
 import bugloc.agent as agent
-from bugloc.agent import Localisation, locate, split_valid
+from bugloc.agent import Localisation, locate, norm, split_valid
 
 NOTE = "not files in this repo"
 
@@ -119,3 +121,52 @@ def test_at_most_three_files(repo, fake):
     queue += [answer(["pkg/a.py", "pkg/b.py", "pkg/c.py", "pkg/d.py"])]
     assert locate(repo, "bug").files == ["pkg/a.py", "pkg/b.py", "pkg/c.py"]
     assert len(tasks) == 1
+
+
+@pytest.fixture
+def dot_repo(repo):
+    """The repo with a source file in a dot-leading folder and a secrets file."""
+    root = Path(repo)
+    (root / ".github" / "scripts").mkdir(parents=True)
+    (root / ".github" / "scripts" / "release.py").write_text("x = 1\n")
+    (root / ".env").write_text("KEY=1\n")
+    return repo
+
+
+@pytest.mark.parametrize("written, cleaned", [
+    ("./src/x.py", "src/x.py"),
+    ("src/x.py", "src/x.py"),
+    (".github/scripts/release.py", ".github/scripts/release.py"),
+    ("./.github/a.py", ".github/a.py"),
+    ("../x.py", "../x.py"),
+    ("/abs/path.py", "abs/path.py"),
+    (".//src/x.py", "src/x.py"),
+    ("././src/x.py", "src/x.py"),
+    ("`src/x.py`", "src/x.py"),
+    ("src/x.py:12", "src/x.py"),
+    ("src/x.py:12-20", "src/x.py"),
+    (".env", ".env"),
+    ("", ""),
+    (".\\src\\x.py", ".\\src\\x.py"),
+])
+def test_norm_table(written, cleaned):
+    assert norm(written) == cleaned
+
+
+def test_dot_leading_folder_file_is_returned_in_one_run(dot_repo, fake):
+    queue, tasks = fake
+    queue += [answer([".github/scripts/release.py", "pkg/a.py"])]
+    out = locate(dot_repo, "bug")
+    assert out.files == [".github/scripts/release.py", "pkg/a.py"]
+    assert out.attempts == 1 and len(tasks) == 1
+
+    queue += [answer(["./.github/scripts/release.py", "./pkg/a.py"])]
+    out = locate(dot_repo, "bug")
+    assert out.files == [".github/scripts/release.py", "pkg/a.py"]
+    assert out.attempts == 1 and len(tasks) == 2  # one run each
+
+
+def test_split_valid_dot_names(dot_repo):
+    names = [".github/scripts/release.py", ".env", "../outside.py", "/pkg/a.py"]
+    assert split_valid(dot_repo, names) == (
+        [".github/scripts/release.py", "pkg/a.py"], [".env", "../outside.py"])

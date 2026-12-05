@@ -5,6 +5,7 @@ repo, a tool-call limit, a structured answer and one retry. The names it answers
 then checked against the repo in plain code: names that are not files are dropped, and if the
 first name is not a file the agent is asked once more.
 """
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,10 @@ ASK_AGAIN = ("\n\nYour previous answer named these as files, but they are not fi
              "list_dir shows them.")
 
 
+# Any run of leading "./" and "/". A dot that begins a name, and "..", are kept.
+LEADING = re.compile(r"^(?:\.?/)+")
+
+
 class Localisation(BaseModel):
     reasoning: str = Field(description="What you read and why it points at these files, with path:line references")
     files: list[str] = Field(description="Up to three repo-relative paths, most likely first")
@@ -45,7 +50,7 @@ class Located:
 
 def norm(path: str) -> str:
     """A path as the model wrote it, reduced to a repo-relative path."""
-    return path.strip().strip("`").lstrip("./").split(":")[0]
+    return LEADING.sub("", path.strip().strip("`")).split(":")[0]
 
 
 def split_valid(repo_path: str, names: list[str]) -> tuple[list[str], list[str]]:

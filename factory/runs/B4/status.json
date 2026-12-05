@@ -1,0 +1,56 @@
+{
+ "ticket": "B4",
+ "stages": [
+  {
+   "stage": "build",
+   "passed": true,
+   "at": "2026-12-05 23:02:10",
+   "commit": "aea9dbe",
+   "branch": "ticket-B4"
+  },
+  {
+   "stage": "fast",
+   "passed": true,
+   "at": "2026-12-05 23:02:18",
+   "protected_hits": [],
+   "log": "factory/runs/B4/logs/fast-230215.log"
+  },
+  {
+   "stage": "review",
+   "passed": true,
+   "at": "2026-12-05 23:04:21",
+   "verdict": "APPROVE",
+   "review": "factory/runs/B4/review.md"
+  },
+  {
+   "stage": "gate",
+   "passed": true,
+   "at": "2026-12-05 23:14:45",
+   "baseline": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6825396825396826,
+    "steady_cases": 39,
+    "cases": 42,
+    "tokens": 3623657,
+    "mean_seconds": 14.983333333333334
+   },
+   "new": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6666666666666666,
+    "steady_cases": 40,
+    "cases": 42,
+    "tokens": 3529674,
+    "mean_seconds": 14.607936507936508
+   },
+   "targets": [],
+   "changed": [
+    "seaborn-2502: right -> wrong (2 of 3 to 0 of 3)"
+   ],
+   "reasons": [],
+   "results": "factory/runs/B4/gate-20261205-230422.jsonl",
+   "log": "factory/runs/B4/logs/gate-20261205-230422.log"
+  }
+ ]
+}
