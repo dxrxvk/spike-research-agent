@@ -1,0 +1,93 @@
+{
+ "ticket": "B2",
+ "stages": [
+  {
+   "stage": "build",
+   "passed": true,
+   "at": "2026-12-05 23:33:33",
+   "commit": "fa960f4",
+   "branch": "ticket-B2"
+  },
+  {
+   "stage": "fast",
+   "passed": true,
+   "at": "2026-12-05 23:33:40",
+   "protected_hits": [],
+   "log": "factory/runs/B2/logs/fast-233338.log"
+  },
+  {
+   "stage": "review",
+   "passed": false,
+   "at": "2026-12-05 23:36:37",
+   "verdict": "CHANGES NEEDED",
+   "review": "factory/runs/B2/review.md"
+  },
+  {
+   "stage": "build",
+   "passed": true,
+   "at": "2026-12-05 23:39:34",
+   "commit": "b84b8f6",
+   "branch": "ticket-B2",
+   "note": "retry after review: amendment applied"
+  },
+  {
+   "stage": "fast",
+   "passed": true,
+   "at": "2026-12-05 23:39:41",
+   "protected_hits": [],
+   "log": "factory/runs/B2/logs/fast-233939.log"
+  },
+  {
+   "stage": "review",
+   "passed": true,
+   "at": "2026-12-05 23:40:56",
+   "verdict": "APPROVE",
+   "review": "factory/runs/B2/review.md",
+   "note": "second pass, after the amendment"
+  },
+  {
+   "stage": "gate",
+   "passed": false,
+   "at": "2026-12-05 23:52:14",
+   "baseline": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6825396825396826,
+    "steady_cases": 39,
+    "cases": 42,
+    "tokens": 3623657,
+    "mean_seconds": 14.983333333333334
+   },
+   "new": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6428571428571429,
+    "steady_cases": 40,
+    "cases": 42,
+    "tokens": 3201566,
+    "mean_seconds": 15.978571428571428
+   },
+   "targets": [
+    "pylint-3602"
+   ],
+   "changed": [
+    "click-2606: right -> wrong (3 of 3 to 1 of 3)",
+    "seaborn-2907: right -> wrong (3 of 3 to 0 of 3)"
+   ],
+   "reasons": [
+    "score fell from 68% to 64% (allowed drop 3%)",
+    "regression: click-2606 went from right to wrong (3 of 3 to 1 of 3)",
+    "regression: seaborn-2907 went from right to wrong (3 of 3 to 0 of 3)",
+    "target pylint-3602 is still wrong (0 of 3)"
+   ],
+   "results": "factory/runs/B2/gate-20261205-234056.jsonl",
+   "log": "factory/runs/B2/logs/gate-20261205-234056.log"
+  },
+  {
+   "stage": "closed",
+   "passed": false,
+   "at": "2026-12-05 23:53:21",
+   "reason": "gate failed: target still wrong, two solid cases regressed, score down 6 runs; closed without a further retry as the user asked"
+  }
+ ]
+}
