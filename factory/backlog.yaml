@@ -15,7 +15,25 @@ gate:
   band: 0.03   # two baseline cases are right on 2 of 3 repeats, so a run or two can move by chance
   price_per_mtok: 0.10   # Haiku 5.5 input price, for the cost line in the score table
 
-tickets: []
+tickets:
+  - id: B2
+    title: Search past the first plausible file
+    # The planner picks at most three of these five before the gate runs, and the user
+    # approves them with the plan. After that the targets do not change.
+    candidate_targets: [click-2856, pylint-1234, pylint-3602, pytest-6997, pytest-14635]
+    targets: []
+    change: >
+      In src/bugloc/agent.py, make the agent test its first candidate before it answers:
+      find where the wrong value or behaviour is produced, follow it at least one step along
+      the call chain, and consider a candidate from a different module. May raise the
+      tool-call limit if the plan shows the cost.
+    evidence: >
+      On the candidate cases the right file is in none of the agent's three answers on any
+      baseline repeat. The agent stops at the first file that matches the report's wording
+      and names it three runs out of three, often well inside its tool-call limit.
+    expect: >
+      The chosen targets turn right. No case right on every baseline repeat turns wrong.
+      A gate stays under about $0.80.
 
 # Baseline after B3 merged on 5 Dec (42 cases x 3 on Haiku 5.5): 86 of 126 runs right, no
 # errors. The first baseline on this set (82 of 126) is kept as bugloc-anthropic-before-B3.jsonl. Held-back set (16 cases, never used by a ticket): 22 of 48.
@@ -27,12 +45,6 @@ candidates:
     evidence: >
       From the B3 review: a real file such as .github/scripts/release.py is turned into
       github/scripts/release.py, fails the new check and costs a wasted second run.
-  - id: B2
-    title: Search past the first plausible file
-    targets: [click-2856, pylint-1234, pylint-3602, pytest-6997, pytest-14635]
-    evidence: >
-      On these cases the right file is in none of the three answers on any repeat. The agent
-      stops at the file that matches the report's wording and names it three runs out of three.
 
 closed:
   - id: B3

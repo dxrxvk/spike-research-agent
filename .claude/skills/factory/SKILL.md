@@ -29,7 +29,8 @@ from the first stage that has not passed.
 5. **Fast checks.** Start the `factory-tester` agent: stage `fast`.
 6. **Review.** Start the `factory-reviewer` agent with the ticket, the worktree path and the
    base branch. Do not give it the plan or the builder's report. Save its reply as `review.md`.
-   CHANGES NEEDED counts as a failed stage.
+   CHANGES NEEDED counts as a failed stage. Record the outcome, which the pull request step
+   checks: `uv run python -c "from factory.gate import record; record('<ticket>', 'review', <True or False>, verdict='<verdict line>')"`.
 7. **Gate.** Start the `factory-tester` agent: stage `gate`. Every bug case runs on Claude,
    which takes up to 20 minutes and costs under a dollar.
 8. **Held-back report.** Only after a gate pass. From the main checkout, run the held-back
