@@ -25,13 +25,31 @@ def score(files: list[str], gold: list[str]) -> dict:
     return {"hit1": bool(files) and files[0] in gold, "hit3": any(f in gold for f in files)}
 
 
-def run_one(case: dict, repo: Path, rep: int) -> dict:
-    from bugloc.agent import locate
+def traced(case: dict, rep: int):
+    """`locate`, wrapped so each run is one named LangSmith trace when tracing is on.
 
+    The trace is named after the case and repeat and tagged with the case, the profile and
+    the factory ticket (FACTORY_TICKET, set by factory/gate.py). With tracing off this is
+    just `locate`."""
+    from bugloc.agent import locate
+    from spike_agent.config import active_profile, tracing_on
+
+    if not tracing_on():
+        return locate
+    from langsmith import traceable
+
+    ticket = os.environ.get("FACTORY_TICKET")
+    tags = ["bugloc", f"case:{case['id']}", f"profile:{active_profile()}",
+            *([f"ticket:{ticket}"] if ticket else ["baseline"])]
+    return traceable(name=f"bugloc:{case['id']}#{rep}", tags=tags,
+                     metadata={"case": case["id"], "repeat": rep, "gold": case["gold"], "ticket": ticket})(locate)
+
+
+def run_one(case: dict, repo: Path, rep: int) -> dict:
     row = {"case": case["id"], "repeat": rep, "gold": case["gold"]}
     t0 = time.monotonic()
     try:
-        found = locate(str(repo), f"{case['title']}\n\n{case['body']}")
+        found = traced(case, rep)(str(repo), f"{case['title']}\n\n{case['body']}")
         row |= {"files": found.files, "function": found.function, "tokens": found.tokens,
                 "attempts": found.attempts, **score(found.files, case["gold"])}
     except Exception as e:  # noqa: BLE001 - a failed run is a data point, not a reason to stop
@@ -53,7 +71,10 @@ def main() -> int:
         os.environ["SPIKE_PROFILE"] = a.profile
 
     from evals.cases import checkout
-    from spike_agent.config import active_profile
+    from spike_agent.config import active_profile, tracing_notice
+
+    if notice := tracing_notice():
+        print(notice, flush=True)
 
     cases = load_cases(a.cases)
     if a.case:

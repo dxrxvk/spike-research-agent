@@ -15,6 +15,7 @@ so a change under test cannot alter how it is judged.
 """
 import argparse
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -83,12 +84,13 @@ def record(ticket_id: str, stage: str, passed: bool, **extra) -> None:
     path.write_text(json.dumps(status, indent=1) + "\n")
 
 
-def step(name: str, cmd: list[str], cwd: Path, log: Path) -> bool:
+def step(name: str, cmd: list[str], cwd: Path, log: Path, ticket_id: str | None = None) -> bool:
     print(f"- {name}: {shlex.join(cmd)}", flush=True)
+    env = {**os.environ, **({"FACTORY_TICKET": ticket_id} if ticket_id else {})}  # tags the traces
     with log.open("a") as f:
         f.write(f"\n$ {shlex.join(cmd)}\n")
         f.flush()
-        code = subprocess.run(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, env=env).returncode
     print(f"  {'ok' if code == 0 else f'FAILED (exit {code}), see {log.relative_to(ROOT)}'}", flush=True)
     return code == 0
 
@@ -113,7 +115,7 @@ def gate_run(ticket_id: str, worktree: Path) -> bool:
     out = run_dir(ticket_id) / f"gate-{stamp}.jsonl"
     log = run_dir(ticket_id) / "logs" / f"gate-{stamp}.log"
     link_shared(worktree)
-    ok = step("gate run", shlex.split(g["run"].format(out=out)), worktree, log)
+    ok = step("gate run", shlex.split(g["run"].format(out=out)), worktree, log, ticket_id)
     if not ok or not out.exists():
         record(ticket_id, "gate", False, reason="the run command failed or wrote no results",
                log=str(log.relative_to(ROOT)))
