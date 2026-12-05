@@ -68,3 +68,33 @@ In `tests/test_bugloc.py`, no model calls: update the `answer()` helper to pass 
 Verified by reading: the ticket, the protected list, `agent.py`, `agents.py`, `tools.py`, the pass rule, all 126 baseline rows, the five candidates' rows in earlier gate files, the five issue texts, the cited code in each checkout, B1's plan and review, the existing tests.
 
 Assumed, untested: that Haiku 5.5 does the check and reads the definition; that it judges the definition wrong on the target; that the gold fix for `pylint-3602` is in or near `has_node`; the per-run token increase.
+
+## Amendment after review (approved by the user on 5 Dec 2026)
+
+The reviewer asked for changes before the gate ran: the two reorder rules overlapped, and three situations had no rule while the `check` field stayed required. The user approved two wording fixes. Everything else in the plan stands.
+
+The second paragraph of `SYSTEM` becomes exactly:
+
+```
+You have 10 tool calls. Keep two of them for this check, which you do once, before you answer.
+Take the function in your first candidate where the fault shows. Find the condition or value in it
+that should have prevented the fault: the check that should have stopped it, or the value that came
+out wrong. If that condition or value comes from a call to a function, method or attribute defined
+in a different file, find that definition with grep and read it. Read the definition itself, not
+only the line that calls it.
+Then decide. Move the definition's file first, and your first candidate second, only if changing
+the definition alone would fix the report. If the definition is right and the calling function
+uses it wrongly or passes it wrong input, or if a guard in the calling function would be the fix,
+keep your first candidate first and list the other file second. If you are unsure, keep your order.
+Do not do the check, and keep your order, in three cases: you have no tool calls left; the
+definition is not in this repo; or the report does not describe a fault. If the function depends on
+nothing defined in another file, keep your answer and do not search further.
+```
+
+The `check` field description becomes exactly:
+
+```
+The check of your first candidate: the condition or value that should have prevented the fault, the path:line of its definition in another file as you read it, and whether changing that definition alone would fix the report. Write 'none' and why if the function depends on nothing defined in another file. Write 'not done' and why if you had no tool calls left, the definition is not in this repo, or the report does not describe a fault
+```
+
+Tests: the phrase checks follow the new wording; the pin on `MAX_TOOL_CALLS == 10` is dropped, since the prompt already takes its number from the constant; one test is added that `locate()` passes `SYSTEM` and `MAX_TOOL_CALLS` to the harness.
