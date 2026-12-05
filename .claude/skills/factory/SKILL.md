@@ -1,17 +1,18 @@
 ---
 name: factory
-description: Run one ticket through the software factory (plan, approval, build, fast checks, review, gate, approval, merge). Use for "/factory T1" or "/factory resume T1".
+description: Run one ticket through the software factory (plan, approval, build, fast checks, review, gate, pull request). Use for "/factory T1" or "/factory resume T1".
 ---
 # Factory
 
 Takes one ticket from `factory/backlog.yaml` from plan to merge. The product is the bug
 localiser in `src/bugloc/`. You are the line manager:
-you start each stage, pass its output to the next and stop at the two approvals. You do not
+you start each stage, pass its output to the next and stop at the two approvals: the plan,
+and the pull request the line ends with. You do not
 write the plan, the code or the review yourself, and you never judge a gate result.
 
 Arguments: a ticket id (`T1`), or `resume <ticket id>`.
 
-Records go in `factory/runs/<ticket>/`: `plan.md`, `review.md`, `gate-*.jsonl`,
+Records go in `factory/runs/<ticket>/`: `plan.md`, `review.md`, `gate-*.jsonl`, `heldout.jsonl`, `pr.md`,
 `status.json` and `logs/`. On `resume`, read `status.json` and the files there, and carry on
 from the first stage that has not passed.
 
@@ -31,12 +32,27 @@ from the first stage that has not passed.
    CHANGES NEEDED counts as a failed stage.
 7. **Gate.** Start the `factory-tester` agent: stage `gate`. Every bug case runs on Claude,
    which takes up to 20 minutes and costs under a dollar.
-8. **Approval 2.** Show the score table, the cases that changed, the cost, the review verdict
-   and the diff summary
-   (`git -C <worktree> diff --stat <base>...HEAD`), then stop. Continue only when the user approves.
-9. **Merge.** `git merge --no-ff ticket-<ticket>` into the base branch, copy the gate results
-   over `factory/baseline/bugloc-anthropic.jsonl` so they become the new baseline, remove the
-   worktree, and commit the baseline and `factory/runs/<ticket>/`. Never push.
+8. **Held-back report.** Only after a gate pass. From the main checkout, run the held-back
+   cases on the ticket's code and save the results in the run record:
+   `cd <worktree> && FACTORY_TICKET=<ticket>-heldout uv run python -m bugloc_evals.run --cases bugloc_evals/heldout.json --profile anthropic --repeat 3 --workers 3 --out <main checkout>/factory/runs/<ticket>/heldout.jsonl`.
+   It is a report, not a gate: nothing passes or fails on it.
+9. **Pull request.** Only after a gate pass. A failed ticket gets no pull request.
+   - Build the description in plain code: `uv run python -m factory.pr --ticket <ticket> --heldout factory/runs/<ticket>/heldout.jsonl`.
+     It prints the title and writes `factory/runs/<ticket>/pr.md`. Do not edit that text.
+   - On the ticket branch, add one commit of the line's own: copy the current baseline to
+     `factory/baseline/bugloc-anthropic-before-<ticket>.jsonl`, copy the gate results over
+     `factory/baseline/bugloc-anthropic.jsonl`, copy `factory/runs/<ticket>/` from the main
+     checkout into the worktree, and move the ticket to `closed` in `factory/backlog.yaml`
+     with its outcome. Merging the pull request then moves the code, the baseline and the
+     record together.
+   - Push `ticket-<ticket>` and open the pull request against the base branch with
+     `gh pr create --base <base_branch> --head ticket-<ticket> --title "<title>" --body-file factory/runs/<ticket>/pr.md`.
+     Use the account the user named for pull requests, for that command only.
+10. **Approval 2 is the merge.** Give the user the pull request link and stop. The user reads
+    it and merges it on GitHub. Never merge it yourself and never record the approval.
+11. **After the merge** (`/factory resume <ticket>`): confirm the pull request is merged,
+    fast-forward the base branch from origin, run `uv run pytest -q` and
+    `uv run python -m bugloc_evals.verify`, and remove the worktree.
 
 ## When a stage fails
 
@@ -46,7 +62,9 @@ failure of any stage stops the line: report which stage failed, with its output,
 
 ## Rules
 
-- Nothing merges without approval 2. Nothing is pushed.
+- Nothing merges without approval 2, which is the user merging the pull request. Only the
+  base branch and ticket branches are pushed, and only after a gate pass.
+- Never write an approval into the run record. Approvals belong to the user.
 - The builder works only in its worktree. The base branch is untouched until the merge.
 - Gate stages run from the main checkout, so a change cannot alter how it is judged.
 - Report every result as the gate printed it. A failed gate is a result, not a problem to fix.

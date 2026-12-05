@@ -212,8 +212,14 @@ Changes to the bug localiser go through a staged line, one ticket at a time. Tic
 `factory/backlog.yaml`.
 
 ```
-ticket → plan → you approve → build (own worktree) → fast checks → review → gate → you approve → merge
+ticket → plan → you approve → build (own worktree) → fast checks → review → gate → pull request → you merge
 ```
+
+A ticket goes in and a pull request comes out. The pull request holds the code change, the
+new baseline and the run record, and its description is built in plain code
+(`factory/pr.py`) from the gate's score table, the cases that changed, the held-back report
+and the review. Merging it on GitHub is the second approval. A ticket that fails the gate
+gets no pull request.
 
 | Stage | Who | Time |
 |---|---|---|
@@ -244,7 +250,7 @@ passes the gate when:
 
 The paths in `factory/protected.txt` (eval cases, runners, scoring, `models.yaml`, the factory
 itself) are off limits to a ticket. A failed stage goes back to the builder once; a second
-failure stops the line. After a merge the gate's results become the new baseline. Records of
+failure stops the line. The pull request carries the gate's results as the new baseline. Records of
 each ticket are kept in `factory/runs/<ticket>/`.
 
 `factory/runs/T1/` is the record of the first ticket, which went through the line against the
