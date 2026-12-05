@@ -1,0 +1,1 @@
+{"case": "httpx-2666", "repeat": 1, "gold": ["httpx/_auth.py"], "files": ["httpx/_auth.py"], "function": "NetRCAuth.__init__", "tokens": 5720, "attempts": 1, "hit1": true, "hit3": true, "seconds": 9.7}

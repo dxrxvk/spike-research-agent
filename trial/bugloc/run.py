@@ -34,6 +34,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--repeat", type=int, default=3)
     p.add_argument("--profile")
+    p.add_argument("--case", action="append", help="case id; repeat the flag for several (default: all)")
     p.add_argument("--out", type=Path, help="results file to write (default: a dated file next to this script)")
     a = p.parse_args()
     if a.profile:
@@ -44,6 +45,10 @@ def main() -> None:
     from spike_agent.config import active_profile
 
     cases = json.loads((HERE / "cases.json").read_text())
+    if a.case:
+        if missing := set(a.case) - {c["id"] for c in cases}:
+            raise SystemExit(f"No such case: {', '.join(sorted(missing))}")
+        cases = [c for c in cases if c["id"] in a.case]
     out = a.out or HERE / f"results-{time.strftime('%Y%m%d-%H%M%S')}-{active_profile()}.jsonl"
     for case in cases:
         repo = checkout(case)

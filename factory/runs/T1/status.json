@@ -1,0 +1,83 @@
+{
+ "ticket": "T1",
+ "stages": [
+  {
+   "stage": "fast",
+   "passed": true,
+   "at": "2026-12-03 16:25:28",
+   "protected_hits": [],
+   "log": "factory/runs/T1/logs/fast-162526.log"
+  },
+  {
+   "stage": "plan",
+   "passed": true,
+   "at": "2026-12-03 16:27:06",
+   "approved_by": "user",
+   "plan": "factory/runs/T1/plan.md"
+  },
+  {
+   "stage": "build",
+   "passed": true,
+   "at": "2026-12-03 16:27:06",
+   "commit": "8ae1046",
+   "branch": "ticket-T1"
+  },
+  {
+   "stage": "review",
+   "passed": true,
+   "at": "2026-12-03 16:27:06",
+   "verdict": "APPROVE",
+   "review": "factory/runs/T1/review.md"
+  },
+  {
+   "stage": "ticket",
+   "passed": false,
+   "at": "2026-12-04 09:35:39",
+   "baseline": {
+    "runs": 30,
+    "errors": 11,
+    "score": 0.43333333333333335,
+    "steady_cases": 2,
+    "cases": 10,
+    "case_runs": {
+     "click-2819": 3,
+     "click-3043": 3,
+     "click-2899": 3,
+     "click-3449": 3,
+     "httpx-2694": 3,
+     "httpx-2670": 3,
+     "httpx-2666": 3,
+     "rich-3784": 3,
+     "rich-3881": 3,
+     "rich-3729": 3
+    },
+    "mean_seconds": 74.33333333333333
+   },
+   "new": {
+    "runs": 30,
+    "errors": 7,
+    "score": 0.5,
+    "steady_cases": 5,
+    "cases": 10,
+    "case_runs": {
+     "click-2819": 3,
+     "click-3043": 3,
+     "click-2899": 3,
+     "click-3449": 3,
+     "httpx-2694": 3,
+     "httpx-2670": 3,
+     "httpx-2666": 3,
+     "rich-3784": 3,
+     "rich-3881": 3,
+     "rich-3729": 3
+    },
+    "mean_seconds": 193.43666666666667
+   },
+   "reasons": [
+    "errored runs: 7 (baseline 11, needed at most 6)"
+   ],
+   "results": "factory/runs/T1/ticket-run-20261203-162706.jsonl",
+   "log": "factory/runs/T1/logs/ticket-20261203-162706.log"
+  }
+ ]
+}
