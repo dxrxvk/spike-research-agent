@@ -1,6 +1,12 @@
 # Paths a ticket's diff may not touch. A line ending in / protects everything under it.
-# The builder cannot pass by moving the target: the verdict rule, the eval cases,
-# the runners and scoring code, and the factory itself are all off limits.
+# The builder cannot pass by moving the target: the eval cases, the runners and scoring code,
+# and the factory itself are all off limits.
+bugloc_evals/
+factory/
+.claude/agents/
+.claude/skills/factory/
+models.yaml
+# The parked spike agent's verdict rule and evals
 src/spike_agent/nodes/verdict.py
 evals/cases.yaml
 evals/cases.py
@@ -9,9 +15,3 @@ evals/verify.py
 evals/run.py
 evals/tokens.py
 evals/patches/
-trial/bugloc/cases.json
-trial/bugloc/run.py
-trial/bugloc/mine.py
-factory/
-.claude/agents/
-.claude/skills/factory/

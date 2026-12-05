@@ -174,41 +174,70 @@ models.yaml           profiles and features
 uv run pytest
 ```
 
+## Bug localiser
+
+The product the factory now works on. Give it a bug report and a repo, and it names the file
+and function that most likely need to change. It only reads the repo.
+
+```bash
+uv run bugloc run --repo path/to/checkout --issue report.txt --profile anthropic
+```
+
+The code is `src/bugloc/agent.py`: one read-only agent on the same harness as the spike
+agent's read checks. Its model is the `locate` entry of each profile in `models.yaml`.
+
+Evals are in `bugloc_evals/`. `mine.py` builds cases from merged fix pull requests: the issue
+text is the input, the commit before the fix is the repo state, and the files the fix touched
+are the answer. `run.py` runs the cases and scores them in plain code (`hit1`: the first file
+named is one the fix touched). `verify.py` checks every case without a model.
+
+```bash
+uv run python -m bugloc_evals.verify
+uv run python -m bugloc_evals.run --profile anthropic --repeat 3 --workers 3
+```
+
+The spike agent described above is parked: its code and evals stay in the repo, and the
+factory no longer gates on them.
+
 ## Factory
 
-Changes to the agent go through a staged line, one ticket at a time. Tickets live in
+Changes to the bug localiser go through a staged line, one ticket at a time. Tickets live in
 `factory/backlog.yaml`.
 
 ```
-ticket → plan → you approve → build (own worktree) → fast checks → review → ticket run → you approve → merge
+ticket → plan → you approve → build (own worktree) → fast checks → review → gate → you approve → merge
 ```
 
 | Stage | Who | Time |
 |---|---|---|
 | Plan | `factory-planner` agent, read-only | minutes |
 | Build | `factory-builder` agent, in `.claude/worktrees/<ticket>` | minutes |
-| Fast checks | `factory/gate.py fast`: unit tests, `evals.verify`, no protected file in the diff | seconds |
+| Fast checks | `factory/gate.py fast`: unit tests, eval cases still valid, no protected file in the diff | seconds |
 | Review | `factory-reviewer` agent, sees only the ticket and the diff | minutes |
-| Ticket run | `factory/gate.py ticket`: the ticket's own cases against a saved baseline | 30 to 90 minutes |
+| Gate | `factory/gate.py gate`: every bug case with 3 repeats on Claude, against the saved baseline | minutes, under a dollar |
 
-In Claude Code, `/factory T1` runs the line and stops at the two approvals, and
-`/factory resume T1` carries on after a break. The gate stages are plain code and also run
+In Claude Code, `/factory B1` runs the line and stops at the two approvals, and
+`/factory resume B1` carries on after a break. The gate stages are plain code and also run
 by hand:
 
 ```bash
-uv run python -m factory.gate fast   --ticket T1 --worktree .claude/worktrees/T1
-uv run python -m factory.gate ticket --ticket T1 --worktree .claude/worktrees/T1
-uv run python -m factory.compare factory/baseline/bugloc-ollama.jsonl NEW.jsonl --metric hit1
+uv run python -m factory.gate fast --ticket B1 --worktree .claude/worktrees/B1
+uv run python -m factory.gate gate --ticket B1 --worktree .claude/worktrees/B1
+uv run python -m factory.compare factory/baseline/bugloc-anthropic.jsonl NEW.jsonl --metric hit1 --target CASE
 ```
 
-A change passes the ticket run when it covers the same cases and repeats as the baseline,
-errored runs do not rise and the ticket's score does not fall below its baseline. The paths
-in `factory/protected.txt` (verdict rule, eval cases, runners, scoring, the factory itself) are off limits to a ticket. A failed stage goes back to the
-builder once; a second failure stops the line. Records of each ticket are kept in
-`factory/runs/<ticket>/`.
+A case counts as right when more than half of its repeats name the right file first. A change
+passes the gate when:
 
-There is no regression gate yet: the line does not check cases outside a ticket's own.
+- the run covers the same cases and repeats as the baseline;
+- errored runs do not rise and the overall score does not fall;
+- no case outside the ticket's targets goes from right to wrong;
+- every case the ticket names as a target ends up right.
 
-`trial/bugloc/` holds a trial of a narrower task, bug localisation: given an issue, name the
-file the fix touched. `mine.py` builds cases from merged fix pull requests, and `run.py`
-runs them through the read-only agent.
+The paths in `factory/protected.txt` (eval cases, runners, scoring, `models.yaml`, the factory
+itself) are off limits to a ticket. A failed stage goes back to the builder once; a second
+failure stops the line. After a merge the gate's results become the new baseline. Records of
+each ticket are kept in `factory/runs/<ticket>/`.
+
+`factory/runs/T1/` is the record of the first ticket, which went through the line against the
+local model and failed its run by one.

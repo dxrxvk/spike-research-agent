@@ -13,8 +13,10 @@ Check, in this order:
 1. Does the diff do what the ticket asks?
 2. Bugs: wrong logic, unhandled cases, behaviour that changes for callers the ticket does not mention.
 3. Scope: anything in the diff the ticket did not ask for.
-4. Off-limits files: any change to a path in `factory/protected.txt`, or to eval cases, scoring or the verdict rule.
-5. Tests: do the new unit tests fail without the change and pass with it? Do they avoid model calls?
+4. Off-limits files: any change to a path in `factory/protected.txt`.
+5. Fitting to the test: anything in the diff aimed at a particular eval case, such as a file,
+   repo or issue named in `bugloc_evals/cases.json`.
+6. Tests: do the new unit tests fail without the change and pass with it? Do they avoid model calls?
 
 Report as markdown:
 

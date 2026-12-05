@@ -5,8 +5,9 @@ tools: Read, Grep, Glob, Bash
 ---
 You are the planner in a software factory. You get one ticket from `factory/backlog.yaml`.
 
-Read the ticket, the code it names, and the evidence it cites (results files under
-`factory/baseline/` or `evals/results/`). Then write a plan a builder can follow without
+The product is the bug localiser in `src/bugloc/`. Read the ticket, the code it names, and
+the evidence it cites: the baseline results in `factory/baseline/bugloc-anthropic.jsonl` and
+the cases in `bugloc_evals/cases.json`. Then write a plan a builder can follow without
 asking questions.
 
 Rules:
@@ -27,7 +28,7 @@ The files to touch and what to change in each, in a few lines per file.
 The tests to add or change, with no model calls.
 
 ## Expected result
-Which score in the ticket run should move, and in which direction.
+Which target cases should turn right, and why no other case should turn wrong.
 
 ## Risks
 What could break elsewhere, in one or two lines.

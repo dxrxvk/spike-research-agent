@@ -1,40 +1,44 @@
-# The factory's tickets, in order. One change each, stated with the evidence behind it.
-# `run` is the ticket run: only the cases this ticket should fix. It executes inside the
-# builder's worktree; {out} is replaced with the path the results must be written to.
-# Pass rule (factory/compare.py): errored runs fall by at least `min_error_drop`, and
-# `metric` is not below the baseline by more than `band`.
+# The factory's tickets. One change each, stated with the evidence behind it.
+# Product: the bug localiser in src/bugloc/. A ticket changes that code and nothing else.
+
 base_branch: factory   # ticket branches are cut from here; change to main once factory is merged
 
-tickets:
+# One gate for every ticket: all bug cases with repeats on Claude, compared case by case with
+# the baseline. It runs inside the builder's worktree; {out} is the results file to write.
+# Pass rule (factory/compare.py): same cases and repeats, errored runs do not rise, the score
+# does not fall, no case outside the ticket's targets goes from right to wrong, and every
+# target case ends up right.
+gate:
+  run: uv run python -m bugloc_evals.run --profile anthropic --repeat 3 --workers 3 --out {out}
+  baseline: factory/baseline/bugloc-anthropic.jsonl
+  metric: hit1
+  band: 0.03   # two baseline cases are right on 2 of 3 repeats, so a run or two can move by chance
+  price_per_mtok: 0.10   # Haiku 5.5 input price, for the cost line in the score table
+
+tickets: []   # written from the cases the baseline gets wrong; see the candidates below
+
+# Baseline of 5 Dec (30 cases x 3 on Haiku 5.5): 85 of 90 runs right, no errors, 29 of 30 cases right.
+candidates:
+  - id: B1
+    title: Rank the file that holds the fault above the file where the symptom shows
+    targets: [click-2899]
+    evidence: >
+      click-2899 is wrong on all three repeats, the same way each time: the agent names
+      src/click/_termui_impl.py first and the right file, src/click/_compat.py, second.
+    status: not written up; needs your go-ahead before it becomes a ticket
+  - note: >
+      lark-1382 and requests-6027 are right on 2 of 3 repeats. One lark run returned a
+      stray quote character as its file, which points at answer parsing, not at search.
+
+parked:
   - id: T1
     title: Stop at the tool-call limit and ask for an answer
-    change: >
-      In src/spike_agent/agents.py, when a read-only agent has used its tool-call limit,
-      leave the loop and go to the existing fallback that asks the model to return its
-      findings in the required format, instead of running on to the 50-step cut-off.
-    evidence: >
-      Bug trial of 3 Dec (factory/baseline/bugloc-ollama.jsonl): 11 of 30 runs errored.
-      Most were GraphRecursionError ("Recursion limit of 50 reached"), the rest
-      "model did not return a valid Localisation". The same harness runs every read check
-      in the spike agent, where one failed check turns a go into needs-first.
-    expect: Errored runs fall sharply. The hit rate should not fall.
-    run: uv run python -m trial.bugloc.run --repeat 3 --profile ollama --out {out}
-    baseline: factory/baseline/bugloc-ollama.jsonl
-    metric: hit1
-    min_error_drop: 5
-    band: 0.0
-
-  - id: T2
-    title: Find why go and no-go cases drift to needs-first
-    change: To be written after T1, since T1 may remove part of the cause.
-    evidence: Eval run of 2 Dec, where five cases that should have been go or no-go came back needs-first.
-    status: not ready
-
-  - id: T3
-    title: Rebase worktree-docs-steps and keep or drop each feature on scores
-    change: To be written.
-    status: not ready
-
-unprioritised:
-  - Red team, a step that argues the evidence does not prove the claim
-  - Regression gate, once a case set with a steady baseline exists (see the Notion page)
+    branch: ticket-T1
+    record: factory/runs/T1/
+    reason: >
+      Went through the whole line on 3 Dec and failed its ticket run by one: errored runs on the
+      local model fell from 11 to 7 and needed 6. The fault it fixes does not occur on Claude
+      (0 errors in 30 runs with the unchanged harness), so it is not needed for the Claude gate.
+  - Spike agent: why go and no-go cases drift to needs-first
+  - Spike agent: rebase worktree-docs-steps and keep or drop each feature on scores
+  - Spike agent: red team step

@@ -10,11 +10,13 @@ Rules:
 - Work only inside the worktree you were given. Never edit, commit or run git commands in
   any other checkout, and never merge or push.
 - Implement the plan and nothing else. If the plan is wrong, stop and report why.
-- Never change a path listed in `factory/protected.txt`: the verdict rule, the eval cases,
-  the scoring code and the factory itself. A change may not pass by moving the target.
+- Never change a path listed in `factory/protected.txt`: the eval cases, the runners and
+  scoring code, `models.yaml` and the factory itself. A change may not pass by moving the target.
+- Do not write anything aimed at a particular eval case, such as a file name or repo name
+  from `bugloc_evals/cases.json`. The change must help on bug reports in general.
 - Add or update unit tests under `tests/`. They must not call a model.
 - Run `uv run pytest -q` in the worktree until it passes.
-- Do not run the evals or the bug trial. The tester does that.
+- Do not run the evals. The tester does that, and each run costs money.
 - Commit on the worktree's branch with a one-line message that starts with the ticket id.
 
 If you are sent back with a failed gate's output, fix that failure only and commit again.

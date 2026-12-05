@@ -65,6 +65,54 @@ def test_cli_exit_code(tmp_path, capsys):
     assert "FAIL" in capsys.readouterr().out
 
 
+def case_rows(hits_by_case: dict[str, list[bool]]) -> list[dict]:
+    return [{"case": c, "hit1": h, "seconds": 10, "tokens": 1000} for c, hits in hits_by_case.items() for h in hits]
+
+
+def test_case_is_right_on_a_majority_of_repeats():
+    s = compare.summarise(case_rows({"a": [True, True, False], "b": [True, False, False]}), "hit1")
+    assert compare.right(s, "a") and not compare.right(s, "b")
+    assert s["tokens"] == 6000
+
+
+def test_regression_outside_targets_fails_and_names_the_case():
+    base = compare.summarise(case_rows({"a": [True] * 3, "b": [False] * 3, "c": [False] * 3}), "hit1")
+    new = compare.summarise(case_rows({"a": [False] * 3, "b": [True] * 3, "c": [True] * 3}), "hit1")
+    reasons = compare.verdict(base, new, targets=["b"])
+    assert len(reasons) == 1 and "regression: a" in reasons[0]
+    assert compare.flips(base, new) == ["a: right -> wrong (3 of 3 to 0 of 3)", "b: wrong -> right (0 of 3 to 3 of 3)",
+                                        "c: wrong -> right (0 of 3 to 3 of 3)"]
+
+
+def test_target_must_end_up_right():
+    base = compare.summarise(case_rows({"a": [True] * 3, "b": [False] * 3}), "hit1")
+    still_wrong = compare.summarise(case_rows({"a": [True] * 3, "b": [True, False, False]}), "hit1")
+    fixed = compare.summarise(case_rows({"a": [True] * 3, "b": [True, True, False]}), "hit1")
+    assert any("target b is still wrong" in r for r in compare.verdict(base, still_wrong, targets=["b"]))
+    assert compare.verdict(base, fixed, targets=["b"]) == []
+    assert any("not a case" in r for r in compare.verdict(base, fixed, targets=["zzz"]))
+
+
+def test_one_lost_repeat_on_a_right_case_is_not_a_regression_but_lowers_the_score():
+    base = compare.summarise(case_rows({"a": [True] * 3}), "hit1")
+    new = compare.summarise(case_rows({"a": [True, True, False]}), "hit1")
+    reasons = compare.verdict(base, new)
+    assert len(reasons) == 1 and "score fell" in reasons[0]
+    assert compare.verdict(base, new, band=0.34) == []
+
+
+def test_bug_case_scoring():
+    from bugloc_evals.run import score
+    assert score(["a.py", "b.py"], ["a.py"]) == {"hit1": True, "hit3": True}
+    assert score(["b.py", "a.py"], ["a.py"]) == {"hit1": False, "hit3": True}
+    assert score([], ["a.py"]) == {"hit1": False, "hit3": False}
+
+
+def test_model_paths_are_normalised():
+    from bugloc.agent import norm
+    assert norm("./src/x.py") == "src/x.py" and norm("`src/x.py:12`") == "src/x.py"
+
+
 def test_protected_paths():
     patterns = ["evals/score.py", "evals/patches/", "factory/"]
     changed = ["src/spike_agent/agents.py", "evals/score.py", "evals/patches/a.diff",
@@ -74,6 +122,5 @@ def test_protected_paths():
 
 def test_protected_file_lists_the_targets_a_builder_could_move():
     patterns = protected_patterns()
-    for path in ("src/spike_agent/nodes/verdict.py", "evals/cases.yaml", "evals/score.py",
-                 "evals/run.py", "trial/bugloc/run.py", "factory/"):
+    for path in ("bugloc_evals/", "factory/", "models.yaml", "src/spike_agent/nodes/verdict.py", "evals/score.py"):
         assert path in patterns

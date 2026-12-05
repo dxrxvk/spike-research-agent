@@ -8,5 +8,4 @@ evals/results/
 .claude/worktrees/
 .claude/settings.local.json
 factory/runs/*/logs/
-trial/bugloc/results-*.jsonl
-trial/bugloc/run.log
+bugloc_evals/results/

@@ -20,6 +20,7 @@ profiles:
     spike:           {provider: anthropic, model: claude-sonnet-5-5, effort: high}     # week 2
     red_team:        {provider: anthropic, model: claude-sonnet-5-5, effort: high}     # week 2
     verdict:         {provider: anthropic, model: claude-haiku-5-5,  effort: medium}
+    locate:          {provider: anthropic, model: claude-haiku-5-5,  effort: medium}   # bug localiser
     judge:           {provider: anthropic, model: claude-sonnet-5-5, effort: medium}   # eval gap_quality scorer
 
   ollama:
@@ -30,6 +31,7 @@ profiles:
     spike:           {provider: ollama, model: gpt-oss:20b, effort: high}
     red_team:        {provider: ollama, model: gpt-oss:20b, effort: high}
     verdict:         {provider: ollama, model: gpt-oss:20b, effort: medium}
+    locate:          {provider: ollama, model: gpt-oss:20b, effort: medium}
     judge:           {provider: ollama, model: gpt-oss:20b, effort: medium}
 
   ollama-qwen32:
@@ -40,6 +42,7 @@ profiles:
     spike:           {provider: ollama, model: qwen3:32b, effort: high}
     red_team:        {provider: ollama, model: qwen3:32b, effort: high}
     verdict:         {provider: ollama, model: qwen3:32b, effort: medium}
+    locate:          {provider: ollama, model: qwen3:32b, effort: medium}
     judge:           {provider: ollama, model: qwen3:32b, effort: medium}
 
   ollama-gemma31:
@@ -50,4 +53,5 @@ profiles:
     spike:           {provider: ollama, model: gemma4:31b, effort: high}
     red_team:        {provider: ollama, model: gemma4:31b, effort: high}
     verdict:         {provider: ollama, model: gemma4:31b, effort: medium}
+    locate:          {provider: ollama, model: gemma4:31b, effort: medium}
     judge:           {provider: ollama, model: gemma4:31b, effort: medium}

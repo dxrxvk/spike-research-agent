@@ -2,11 +2,11 @@
 
 Run from the main checkout, pointing at the builder's worktree:
 
-    uv run python -m factory.gate fast   --ticket T1 --worktree .claude/worktrees/T1
-    uv run python -m factory.gate ticket --ticket T1 --worktree .claude/worktrees/T1
+    uv run python -m factory.gate fast --ticket B1 --worktree .claude/worktrees/B1
+    uv run python -m factory.gate gate --ticket B1 --worktree .claude/worktrees/B1
 
-fast    seconds   unit tests, eval labels still valid, no protected file in the diff
-ticket  minutes   the ticket's own cases, compared with their saved baseline
+fast   seconds   unit tests, eval cases still valid, no protected file in the diff
+gate   minutes   every bug case with repeats on Claude, compared case by case with the baseline
 
 Each stage writes its log to factory/runs/<ticket>/logs/ and its outcome to
 factory/runs/<ticket>/status.json. Exit code 0 on pass, 1 on fail.
@@ -100,35 +100,41 @@ def fast(ticket_id: str, worktree: Path, base: str) -> bool:
     print("- protected paths: " + ("ok" if not hits else "FAILED, the diff touches " + ", ".join(hits)))
     ok = not hits
     ok = ok and step("unit tests", ["uv", "run", "pytest", "-q"], worktree, log)
-    ok = ok and step("eval labels", ["uv", "run", "python", "-m", "evals.verify"], worktree, log)
+    ok = ok and step("bug cases", ["uv", "run", "python", "-m", "bugloc_evals.verify"], worktree, log)
+    ok = ok and step("spike eval labels", ["uv", "run", "python", "-m", "evals.verify"], worktree, log)
     record(ticket_id, "fast", ok, protected_hits=hits, log=str(log.relative_to(ROOT)))
     return ok
 
 
-def ticket_run(ticket_id: str, worktree: Path) -> bool:
-    t = ticket(ticket_id)
+def gate_run(ticket_id: str, worktree: Path) -> bool:
+    t, g = ticket(ticket_id), backlog()["gate"]
+    targets = t.get("targets", [])
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    out = run_dir(ticket_id) / f"ticket-run-{stamp}.jsonl"
-    log = run_dir(ticket_id) / "logs" / f"ticket-{stamp}.log"
+    out = run_dir(ticket_id) / f"gate-{stamp}.jsonl"
+    log = run_dir(ticket_id) / "logs" / f"gate-{stamp}.log"
     link_shared(worktree)
-    ok = step("ticket run", shlex.split(t["run"].format(out=out)), worktree, log)
+    ok = step("gate run", shlex.split(g["run"].format(out=out)), worktree, log)
     if not ok or not out.exists():
-        record(ticket_id, "ticket", False, reason="the run command failed or wrote no results",
+        record(ticket_id, "gate", False, reason="the run command failed or wrote no results",
                log=str(log.relative_to(ROOT)))
         return False
-    base = compare.summarise(compare.load(ROOT / t["baseline"]), t["metric"])
-    new = compare.summarise(compare.load(out), t["metric"])
-    reasons = compare.verdict(base, new, t.get("band", 0.0), t.get("min_error_drop", 0))
-    print("\n" + compare.table(base, new, t["metric"]))
+    base = compare.summarise(compare.load(ROOT / g["baseline"]), g["metric"])
+    new = compare.summarise(compare.load(out), g["metric"])
+    reasons = compare.verdict(base, new, g.get("band", 0.0), 0, targets)
+    changed = compare.flips(base, new)
+    print("\n" + compare.table(base, new, g["metric"], g.get("price_per_mtok")))
+    print("\nCases that changed:\n" + "\n".join(f"- {c}" for c in changed) if changed else "\nNo case changed.")
     print("\nPASS" if not reasons else "\nFAIL\n" + "\n".join(f"- {r}" for r in reasons))
-    record(ticket_id, "ticket", not reasons, baseline=base, new=new, reasons=reasons,
-           results=str(out.relative_to(ROOT)), log=str(log.relative_to(ROOT)))
+    slim = lambda s: {k: v for k, v in s.items() if k not in ("case_runs", "case_hits")}  # noqa: E731
+    record(ticket_id, "gate", not reasons, baseline=slim(base), new=slim(new), targets=targets,
+           changed=changed, reasons=reasons, results=str(out.relative_to(ROOT)),
+           log=str(log.relative_to(ROOT)))
     return not reasons
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="factory.gate")
-    p.add_argument("stage", choices=["fast", "ticket"])
+    p.add_argument("stage", choices=["fast", "gate"])
     p.add_argument("--ticket", required=True)
     p.add_argument("--worktree", required=True, type=Path)
     p.add_argument("--base", help="branch the ticket was cut from (default: backlog.yaml base_branch)")
@@ -139,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.stage == "fast":
         ok = fast(a.ticket, worktree, a.base or backlog().get("base_branch", "main"))
     else:
-        ok = ticket_run(a.ticket, worktree)
+        ok = gate_run(a.ticket, worktree)
     return 0 if ok else 1
 
 
