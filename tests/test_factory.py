@@ -199,3 +199,17 @@ def test_markdown_section_extraction():
     from factory import pr
     md = "intro\n## One\nfirst\nmore\n## Two\nsecond\n"
     assert pr.section(md, "One") == "first\nmore" and pr.section(md, "Two") == "second" and pr.section(md, "Three") == ""
+
+
+def test_baseline_only_moves_up():
+    from factory import pr
+    ticket, status, plan, review, cfg = _sample_run()
+    gate = status["stages"][2]
+    assert pr.baseline_moves(gate)                                   # equal score: the run becomes the baseline
+    assert "new baseline" in pr.render(ticket, status, plan, review, cfg)[1]
+    lower = {**gate, "new": {**gate["new"], "score": gate["baseline"]["score"] - 0.02}}
+    assert not pr.baseline_moves(lower)
+    body = pr.render(ticket, {"stages": [status["stages"][0], lower]}, plan, review, cfg)[1]
+    assert "Leaves the baseline as it is" in body and "new baseline" not in body
+    higher = {**gate, "new": {**gate["new"], "score": gate["baseline"]["score"] + 0.02}}
+    assert pr.baseline_moves(higher)

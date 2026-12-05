@@ -40,12 +40,14 @@ from the first stage that has not passed.
 9. **Pull request.** Only after a gate pass. A failed ticket gets no pull request.
    - Build the description in plain code: `uv run python -m factory.pr --ticket <ticket> --heldout factory/runs/<ticket>/heldout.jsonl`.
      It prints the title and writes `factory/runs/<ticket>/pr.md`. Do not edit that text.
-   - On the ticket branch, add one commit of the line's own: copy the current baseline to
-     `factory/baseline/bugloc-anthropic-before-<ticket>.jsonl`, copy the gate results over
-     `factory/baseline/bugloc-anthropic.jsonl`, copy `factory/runs/<ticket>/` from the main
-     checkout into the worktree, and move the ticket to `closed` in `factory/backlog.yaml`
-     with its outcome. Merging the pull request then moves the code, the baseline and the
-     record together.
+     It also prints `baseline: replace` or `baseline: keep`. The baseline only moves up: a
+     run that passed inside the allowance but scored below the baseline does not replace it.
+   - On the ticket branch, add one commit of the line's own: copy `factory/runs/<ticket>/`
+     from the main checkout into the worktree and move the ticket to `closed` in
+     `factory/backlog.yaml` with its outcome. Only if the builder printed `baseline: replace`,
+     also copy the current baseline to `factory/baseline/bugloc-anthropic-before-<ticket>.jsonl`
+     and copy the gate results over `factory/baseline/bugloc-anthropic.jsonl`. Merging the
+     pull request then moves the code, the record and, when it moved, the baseline together.
    - Push `ticket-<ticket>` and open the pull request against the base branch with
      `gh pr create --base <base_branch> --head ticket-<ticket> --title "<title>" --body-file factory/runs/<ticket>/pr.md`.
      Use the account the user named for pull requests, for that command only.
