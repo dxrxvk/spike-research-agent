@@ -15,19 +15,24 @@ gate:
   band: 0.03   # two baseline cases are right on 2 of 3 repeats, so a run or two can move by chance
   price_per_mtok: 0.10   # Haiku 5.5 input price, for the cost line in the score table
 
-tickets: []   # written from the cases the baseline gets wrong; see the candidates below
+tickets:
+  - id: B1
+    title: Rank the file that holds the fault above the file where the symptom shows
+    targets: [pytest-14683, rich-2740, sphinx-9686]
+    change: >
+      In src/bugloc/agent.py, make the agent decide, before it answers, which of its candidate
+      files produces the faulty behaviour and which only passes it along, and rank the one
+      that produces it first. No change to how it searches.
+    evidence: >
+      On all three repeats of each target the right file is in the agent's top three but not
+      first. The agent leads with the module the report talks about; the fix is in a module
+      that one calls.
+    expect: The three targets turn right. No case that is right in the baseline turns wrong.
 
 # Baseline of 5 Dec on the harder set (42 cases x 3 on Haiku 5.5): 82 of 126 runs right, no
 # errors, 29 of 42 cases right. Held-back set (16 cases, never used by a ticket): 22 of 48.
 # A candidate becomes a ticket only when the user says so.
 candidates:
-  - id: B1
-    title: Rank the file that holds the fault above the file where the symptom shows
-    targets: [pytest-14683, rich-2740, sphinx-9686]
-    evidence: >
-      On all three repeats of each target the right file is in the agent's top three but not
-      first. The agent leads with the module the report talks about; the fix is in a module
-      that one calls.
   - id: B2
     title: Search past the first plausible file
     targets: [click-2856, pylint-1234, pylint-3602, pytest-6997, pytest-14635]
