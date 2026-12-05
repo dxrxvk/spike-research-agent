@@ -1,0 +1,423 @@
+[
+ {
+  "id": "click-2819",
+  "repo": "https://github.com/pallets/click.git",
+  "ref": "8c1a0a7abbc1c36f70d1f65f3604acc46c5ce6ab",
+  "issue": 2819,
+  "pr": 3678,
+  "merged_at": "2026-07-10",
+  "names_file": false,
+  "title": "help not resolving automatically",
+  "body": "From the docs: \r\n\r\nThe help parameter is implemented in Click in a very special manner. Unlike regular parameters it\u2019s automatically added by Click for any command and it performs automatic conflict resolution. By default it\u2019s called --help, but this can be changed. If a command itself implements a parameter with the same name, the default help parameter stops accepting it. There is a context setting that can be used to override the names of the help parameters called [help_option_names](https://click.palletsprojects.com/en/stable/api/#click.Context.help_option_names).\r\n\r\nWhat is wrong: \r\nHelp does not automatically resolve if there is an arg or kwarg called help. In the sample the file is called help.py\r\n\r\n``` \r\nimport click\r\n\r\n# This works \r\n@click.command()\r\n@click.argument('helps')\r\ndef this_works(helps):\r\n    print(helps)\r\n\r\n# > python -m help this\r\n# this\r\n\r\n# > python -m help --help\r\n# Usage: help.py [OPTIONS] HELPS\r\n\r\n# Options:\r\n#   --help  Show this message and exit.\r\n\r\n# This does not work\r\n@click.command()\r\n@click.argument('help')\r\ndef this_does_not_work(help):\r\n    print(help)\r\n\r\n# > python -m help this\r\n# Usage: help.py [OPTIONS] HELP\r\n# Try 'help.py --help' for help.\r\n\r\n# Error: Invalid value for '--help': 'this' is not a valid boolean.\r\n\r\n# > python -m help --help\r\n# Usage: help.py [OPTIONS] HELP\r\n# Try 'help.py --help' for help.\r\n\r\n# Error: Missing argument 'HELP'.\r\n\r\n# This does not work\r\n@click.command()\r\n@click.option('--help', default='this_2')\r\ndef this_does_not_work_also(help='this_2'):\r\n    print(help)\r\n\r\n# > python -m help \r\n# None\r\n\r\n# > python -m help --help\r\n# Error: Option '--help' requires an argument.\r\n\r\nif __name__ == '__main__':\r\n    #this_works()\r\n    #this_does_not_work()\r\n    this_does_not_work_also()\r\n\r\n```\r\n- Python version: 3.10.15\r\n- Click version: 8.1.7\r\n",
+  "gold": [
+   "src/click/core.py"
+  ]
+ },
+ {
+  "id": "click-3043",
+  "repo": "https://github.com/pallets/click.git",
+  "ref": "bc36cd1a2b3bc18f401a98476154dbc5a2d212c9",
+  "issue": 3043,
+  "pr": 3504,
+  "merged_at": "2026-05-23",
+  "names_file": true,
+  "title": "Multi-line help text is not handled correctly in fish",
+  "body": "Multi-line help text (e.g. `help=\"\\b\\nAttachment with explicit mimetype,\\n--at image.jpg image/jpeg\"`) causes error when doing shell completion in fish.\n\n# How to replicate\n\nFrom [simonw/llm](https://github.com/simonw/llm/blob/921fae9a0ad3d664a872e35e4639b16089b61c1d/llm/cli.py#L365-L373):\n\n```py\n@click.option(\n    \"attachment_types\",\n    \"--at\",\n    \"--attachment-type\",\n    type=(str, str),\n    multiple=True,\n    callback=attachment_types_callback,\n    help=\"\\b\\nAttachment with explicit mimetype,\\n--at image.jpg image/jpeg\",\n)\n```\n\nType `llm --`, then press <kbd>Tab</kbd> to complete, observe the following error output:\n\n```shellsession\n$ llm --\nstring split: --at image.jpg image/jpeg: unknown option\n\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 1):\nstring split \",\" $completion\n^\nin command substitution\n\tcalled on line 5 of file /opt/homebrew/share/fish/vendor_completions.d/llm.fish\nin function '_llm_completion'\nin command substitution\n\n(Type 'help string' for related documentation)\ntest: Missing argument at index 3\n= dir\n      ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 7):\n        if test $metadata[1] = \"dir\";\n           ^\nin function '_llm_completion'\nin command substitution\ntest: Missing argument at index 3\n= file\n       ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 9):\n        else if test $metadata[1] = \"file\";\n                ^\nin function '_llm_completion'\nin command substitution\ntest: Missing argument at index 3\n= plain\n        ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 11):\n        else if test $metadata[1] = \"plain\";\n                ^\nin function '_llm_completion'\nin command substitution\nstring split: --at image.jpg image/jpeg: unknown option\n\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 1):\nstring split \",\" $completion\n^\nin command substitution\n\tcalled on line 5 of file /opt/homebrew/share/fish/vendor_completions.d/llm.fish\nin function '_llm_completion'\nin command substitution\n\n(Type 'help string' for related documentation)\ntest: Missing argument at index 3\n= dir\n      ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 7):\n        if test $metadata[1] = \"dir\";\n           ^\nin function '_llm_completion'\nin command substitution\ntest: Missing argument at index 3\n= file\n       ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 9):\n        else if test $metadata[1] = \"file\";\n                ^\nin function '_llm_completion'\nin command substitution\ntest: Missing argument at index 3\n= plain\n        ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 11):\n        else if test $metadata[1] = \"plain\";\n                ^\nin function '_llm_completion'\nin command substitution\n```\n\n# Analysis\n\nObtaining raw completion from click:\n\n```shellsession\n$ env _LLM_COMPLETE=fish_complete COMP_WORDS='llm --' COMP_CWORD='--' llm\nplain,--system\tSystem prompt to use\nplain,--model\tModel to use\nplain,--database\tPath to log database\nplain,--query\tUse first model matching these strings\nplain,--attachment\tAttachment path or URL or -\nplain,--at\nAttachment with explicit mimetype,\n--at image.jpg image/jpeg\nplain,--attachment-type\nAttachment with explicit mimetype,\n--at image.jpg image/jpeg\nplain,--tool\tName of a tool to make available to the model\nplain,--functions\tPython code block or file path defining functions to register as tools\nplain,--td\tShow full details of tool executions\nplain,--tools-debug\tShow full details of tool executions\nplain,--ta\tManually approve every tool execution\nplain,--tools-approve\tManually approve every tool execution\nplain,--cl\tHow many chained tool responses to allow, default 5, set 0 for unlimited\nplain,--chain-limit\tHow many chained tool responses to allow, default 5, set 0 for unlimited\nplain,--option\tkey/value options for the model\nplain,--schema\tJSON schema, filepath or ID\nplain,--schema-multi\tJSON schema to use for multiple results\nplain,--fragment\tFragment (alias, URL, hash or file path) to add to the prompt\nplain,--sf\tFragment to add to system prompt\nplain,--system-fragment\tFragment to add to system prompt\nplain,--template\tTemplate to use\nplain,--param\tParameters for template\nplain,--no-stream\tDo not stream output\nplain,--no-log\tDon't log to database\nplain,--log\tLog prompt and response to the database\nplain,--continue\tContinue the most recent conversation.\nplain,--cid\tContinue the conversation with the given ID.\nplain,--conversation\tContinue the conversation with the given ID.\nplain,--key\tAPI key to use\nplain,--save\tSave prompt with this template name\nplain,--async\tRun prompt asynchronously\nplain,--usage\tShow token usage\nplain,--extract\tExtract first fenced code block\nplain,--xl\tExtract last fenced code block\nplain,--extract-last\tExtract last fenced code block\nplain,--help\tShow this message and exit.\n```\n\nObserve that option with multi-line help text is not escaped/handled:\n\n```\nplain,--at\nAttachment with explicit mimetype,\n--at image.jpg image/jpeg\nplain,--attachment-type\nAttachment with explicit mimetype,\n--at image.jpg image/jpeg\n```\n\nWhich causes unexpected arguments passed to `string split`, causing the error:\n\nhttps://github.com/pallets/click/blob/9b13d463a4e2b455310f39122d5e6135abf3835e/src/click/shell_completion.py#L183\n\n# Environment\n\n- Python version: 3.13.7\n- Click version: 8.2.1\n- Fish version: 4.0.2",
+  "gold": [
+   "src/click/shell_completion.py"
+  ]
+ },
+ {
+  "id": "click-2899",
+  "repo": "https://github.com/pallets/click.git",
+  "ref": "567d7e9220d6d6f52104ddbccd333d3f0c5b2d41",
+  "issue": 2899,
+  "pr": 3499,
+  "merged_at": "2026-05-29",
+  "names_file": false,
+  "title": "running tests in parallel with `tox p` fails",
+  "body": "Running tests in parallel with `tox p` fails, meaning I have to run all local test envs serially right now. It seems that the detected terminal environment is different in parallel mode, causing the pager tests to fail.\n\n```\nFAILED tests/test_utils.py::test_echo_via_pager[test0-cat] - AssertionError: Unexpected pager output in test case 'Plain string argument'\n```",
+  "gold": [
+   "src/click/_compat.py"
+  ]
+ },
+ {
+  "id": "click-3449",
+  "repo": "https://github.com/pallets/click.git",
+  "ref": "a5f5aa6d4012d256ccca24638f2642fc371e9f77",
+  "issue": 3449,
+  "pr": 3482,
+  "merged_at": "2026-05-22",
+  "names_file": false,
+  "title": "\"I/O operation on closed file\" error with CliRunner and echo_via_pager under 8.4",
+  "body": "When `echo_via_pager` is used in the command, `CliRunner.invoke` fails with:\n\n> ValueError: I/O operation on closed file.\n\nThis started happening with Click 8.4, does not happen with 8.3.3.\n\nReproducer:\n```python\nfrom click import command, echo_via_pager\nfrom click.testing import CliRunner\n\n@command()\ndef cli():\n    echo_via_pager(\"Hello, Click!\")\n\nrunner = CliRunner()\nrunner.invoke(cli)\n```\n\nTraceback:\n```\nTraceback (most recent call last):\n  File \".../echo_via_pager.py\", line 11, in <module>\n    runner.invoke(cli)\n    ~~~~~~~~~~~~~^^^^^\n  File \".../.venv/echo-via-pager/lib/python3.13/site-packages/click/testing.py\", line 676, in invoke\n    sys.stdout.flush()\n    ~~~~~~~~~~~~~~~~^^\nValueError: I/O operation on closed file.\n```\n\nEnvironment:\n\n- OS: Ubuntu 24.04.4, Linux 6.17\n- Python version: 3.13.5\n- Click version: 8.4\n",
+  "gold": [
+   "src/click/_termui_impl.py"
+  ]
+ },
+ {
+  "id": "click-2994",
+  "repo": "https://github.com/pallets/click.git",
+  "ref": "3c12ce7050bf63c9fa522e5d7b95543037da0f63",
+  "issue": 2994,
+  "pr": 3478,
+  "merged_at": "2026-05-19",
+  "names_file": false,
+  "title": "`launch()` cannot locate files with spaces in the name on Windows",
+  "body": "_Related to #2868 but with files and `locate=True`_\n\n## Problem\n\nWhen a Windows program uses `click.launch(some_path, locate=True)` and `some_path` contains spaces, then Windows Explorer opens showing the user's Documents folder and not the specified file.\n\nDispatching the call to `powershell` and not `cmd` seems to fix the problem.\n\n## Reproduction\n\n```pwsh\n# Prepare and enter the virtual environment\nmkdir click-demo\ncd click-demo\npython -m venv --upgrade-deps .venv\n.\\.venv\\Scripts\\activate.ps1\n\n# Check versions\npip -V\n# pip 25.1.1 from X:\\scratch\\click-demo\\.venv\\Lib\\site-packages\\pip (python 3.11)\n\n# Install click\npip install click\n\n# Check environment\npip list\n# Package    Version\n# ---------- -------\n# click      8.2.1\n# colorama   0.4.6\n# pip        25.1.1\n# setuptools 80.9.0\n```\n\n**`click-demo.py`**\n```python\nimport pathlib\nimport subprocess\n\nimport click\n\n# No spaces in this path\nroot_folder = pathlib.Path(\"C:\\\\Users\\\\Public\")\n\n# No spaces in this path\nsucceeding_folder = root_folder / \"click-demo\"\nsucceeding_folder.mkdir(exist_ok=True)\nclick.launch(str(succeeding_folder), locate=True)\n\n# Path has spaces!\nfailing_folder = root_folder / \"click demo\"\nfailing_folder.mkdir(exist_ok=True)\nclick.launch(str(failing_folder), locate=True)\n\n# Wrap with powershell\nsubprocess.run(\n    [\n        \"powershell\",\n        \"-Command\",\n        f\"explorer /select,{failing_folder!s}\",\n    ],\n    check=True,\n)\n```\n\nEnvironment:\n\n- Python version: 3.11.9\n- Click version: 8.2.1\n",
+  "gold": [
+   "src/click/_termui_impl.py"
+  ]
+ },
+ {
+  "id": "httpx-2694",
+  "repo": "https://github.com/encode/httpx.git",
+  "ref": "df5dbc05580a4c3225e70153729e2a306d67a472",
+  "issue": 2694,
+  "pr": 2701,
+  "merged_at": "2023-05-09",
+  "names_file": false,
+  "title": "Square brackets no longer work",
+  "body": "A GET request such as `/?arr[]=1&arr[]=2` is perfectly legal and it means that you are trying to send an array of values to the endpoint.\r\n\r\nUnluckily after 0.23.3 it stopped working because requests are sent as `/?arr%5B%5D=1&arr%5B%5D=2`\r\n\r\n\r\n\r\n",
+  "gold": [
+   "httpx/_urlparse.py"
+  ]
+ },
+ {
+  "id": "httpx-2670",
+  "repo": "https://github.com/encode/httpx.git",
+  "ref": "15d09a3bbc20372cd87e48f17f7c9381c8220a0f",
+  "issue": 2670,
+  "pr": 2671,
+  "merged_at": "2023-04-19",
+  "names_file": false,
+  "title": "Percent sign not encoded when present in query params value",
+  "body": "Since httpx 0.24 the behavior regarding query params changed, and possibly contains a bug.\r\n\r\nUse case: passing a pre-signed storage url to some webservice which then downloads the file.\r\n\r\nThe presigned url will contain some percent-escaped sequences.\r\n\r\nWith the new httpx 0.24, when something like `client.get('http://webservice', params={\"u\": \"http://example.com?q=foo%2Fa\"}) ` is called, the query params are handed to httpx._urls.urlencode:\r\n\r\n```\r\nfrom httpx._urls import urlencode\r\nurlencode((('u', \"http://example.com?q=foo%2Fa\"),))\r\n# -> 'u=http%3A//example.com%3Fq%3Dfoo%2Fa'\r\n```\r\n\r\nThe resulting query string still has %2F in it, which should have been percent encoded as %252F\r\n\r\nHere is the same thing using python urllib.parse (which was used pre-0.24)\r\n```\r\nfrom urllib.parse import urlencode\r\nurlencode((('u', \"http://example.com?q=foo%2Fa\"),))\r\n# -> 'u=http%3A%2F%2Fexample.com%3Fq%3Dfoo%252Fa'\r\n```\r\n\r\nHere the resulting query string is correctly encoded.\r\n\r\nAnother way to look at it is as follows:\r\n\r\n```\r\nfrom urllib.parse importparse_qs\r\nfrom httpx._urls import urlencode\r\nparse_qs( urlencode((('u', \"http://example.com?q=foo%2Fa%20b%2Ac\"),)))\r\n# -> {'u': ['http://example.com?q=foo/a b*c']}\r\n# Incorrect url decoded from the query string\r\n\r\nfrom urllib.parse import urlencode\r\nparse_qs( urlencode((('u', \"http://example.com?q=foo%2Fa%20b%2Ac\"),)))\r\n# -> {'u': ['http://example.com?q=foo%2Fa%20b%2Ac']}\r\n# Correct original url decoded from the query string\r\n```",
+  "gold": [
+   "httpx/_urlparse.py"
+  ]
+ },
+ {
+  "id": "httpx-2666",
+  "repo": "https://github.com/encode/httpx.git",
+  "ref": "4b5a92e88e03443c2619f0905d756b159f9f0222",
+  "issue": 2666,
+  "pr": 2667,
+  "merged_at": "2023-04-18",
+  "names_file": false,
+  "title": "httpx 0.24 documentation issue for netrc support",
+  "body": "Thanks to @alexprengere for raising this issue... \r\n\r\n### Discussed in https://github.com/encode/httpx/discussions/2665\r\n\r\n<div type='discussions-op-text'>\r\n\r\n<sup>Originally posted by **alexprengere** April 18, 2023</sup>\r\nFrom the docs: https://www.python-httpx.org/advanced/#netrc-support\r\n```\r\n>>> auth = httpx.NetRCAuth()\r\n>>> client = httpx.Client(auth=auth)\r\n```\r\nUsing that snippet will yield the error:\r\n```\r\n>>> httpx.NetRCAuth()\r\nTraceback (most recent call last):\r\n  File \"<stdin>\", line 1, in <module>\r\nTypeError: NetRCAuth.__init__() missing 1 required positional argument: 'file'\r\n```\r\nUsing `NetRCAuth(file=None)` fixes the issue, and produces the expected behavior, but perhaps it should be made the default value (I can open a PR).</div>\r\n",
+  "gold": [
+   "httpx/_auth.py"
+  ]
+ },
+ {
+  "id": "httpx-2660",
+  "repo": "https://github.com/encode/httpx.git",
+  "ref": "7d7c4f15b8784e4a550d974139acfa64193b32c2",
+  "issue": 2660,
+  "pr": 2659,
+  "merged_at": "2023-04-19",
+  "names_file": true,
+  "title": "The `get_environment_proxies` function in _utils.py does not support IPv4, IPv6 correctly",
+  "body": "Hi, I encountered error when my environment `no_proxy` includes IPv6 address like `::1`. It is wrongly transformed into `all://*::1` and causes urlparse error since the _urlparse.py parses the `:1` as port.\r\n\r\n![image](https://user-images.githubusercontent.com/26450272/232004919-042f07ff-dd55-4c3c-9e49-91d69c5cf3d6.png)\r\n\r\nThe `get_environment_proxies` function in **_utils.py** is responsible for parsing and mounting proxy info from system environment.\r\n\r\nhttps://github.com/encode/httpx/blob/4b5a92e88e03443c2619f0905d756b159f9f0222/httpx/_utils.py#L229-L264\r\n\r\nFor env `no_proxy`, according to [CURLOPT_NOPROXY explained](https://curl.se/libcurl/c/CURLOPT_NOPROXY.html), it should support domains, IPv4, IPv6 and the `localhost`. However, current `get_environment_proxies` function implementation only supports domains correctly as it always adds wildcard `*` in front of the `hostname`. \r\n\r\nTo fix this issue, I looked into this repo and suggest handling the `no_proxy` hostnames as domains, IPv4, IPv6 and the `localhost` seperately. I have updated the `get_environment_proxies` function in **_utils.py** and tested it.\r\n\r\nRefer to the PR: #2659 \r\n\r\nReplies and discussions are welcomed!\r\n",
+  "gold": [
+   "httpx/_utils.py"
+  ]
+ },
+ {
+  "id": "rich-3784",
+  "repo": "https://github.com/Textualize/rich.git",
+  "ref": "a9c4aaba7ead5599d969aa4c8f3c6dae5549cef4",
+  "issue": 3784,
+  "pr": 3941,
+  "merged_at": "2026-04-11",
+  "names_file": true,
+  "title": "[BUG]Typing of console.save_html is overly strict.",
+  "body": "- [x] I've checked [docs](https://rich.readthedocs.io/en/latest/introduction.html) and [closed issues](https://github.com/Textualize/rich/issues?q=is%3Aissue+is%3Aclosed) for possible solutions.\n- [x] I can't find my issue in the [FAQ](https://github.com/Textualize/rich/blob/master/FAQ.md).\n\n**Describe the bug**\n\nStatic type checkers will complain about the `console.save_html(path: str, ...` if you supply a `pathlib.Path` or other type allowed by the `open` builtin\n\nHere is this specific example, but the other `save_` functions have this typing defect as well\nhttps://github.com/Textualize/rich/blob/9c9b011187bba772dca57653c9114005b489f005/rich/console.py#L2293\n\nIt would be preferable to match the typeshed parameter for `open`.\n\n**Platform**\nN/A, this is static code checking.\n",
+  "gold": [
+   "rich/console.py"
+  ]
+ },
+ {
+  "id": "rich-3881",
+  "repo": "https://github.com/Textualize/rich.git",
+  "ref": "12eeb42c96a7a953865b19da204dea6fe658713b",
+  "issue": 3881,
+  "pr": 3882,
+  "merged_at": "2026-01-23",
+  "names_file": false,
+  "title": "[BUG] PromptBase.on_validate_error should explicitly enable markup",
+  "body": "- [x] I've checked [docs](https://rich.readthedocs.io/en/latest/introduction.html) and [closed issues](https://github.com/Textualize/rich/issues?q=is%3Aissue+is%3Aclosed) for possible solutions.\n- [x] I can't find my issue in the [FAQ](https://github.com/Textualize/rich/blob/master/FAQ.md).\n\n**Describe the bug**\n\nI create a console with `Console(markup=False)` and then pass it to `Confirm.ask(..., console=console)`.  If the user doesn't pick a valid choice, they get an error that says `[prompt.invalid]Please enter Y or N`.\n\nI think `PromptBase.on_validate_error()` should explicitly pass `markup=true` to `self.console.print(error)`.\n\n**Platform**\n\nEvery platform, it's a logic bug.  (I'm on Ubuntu 25.10 with gnome-terminal, which doesn't matter.)",
+  "gold": [
+   "rich/prompt.py"
+  ]
+ },
+ {
+  "id": "rich-3729",
+  "repo": "https://github.com/Textualize/rich.git",
+  "ref": "2a282af76d3f7a731e1c23145e13977044150f1e",
+  "issue": 3729,
+  "pr": 3731,
+  "merged_at": "2025-06-19",
+  "names_file": true,
+  "title": "[BUG] Incorrect type hint for `RichHandler.tracebacks_code_width`",
+  "body": "The `__init__` method for `RichHandler` defines the `tracebacks_code_width` parameter as follows:\n\nhttps://github.com/Textualize/rich/blob/8732dc52db3836302657696cd71486dfb61777c7/rich/logging.py#L79-L79\n\nThis type hint (`int`) is incorrect. According to the [docs](https://rich.readthedocs.io/en/latest/reference/logging.html#rich.logging.RichHandler):\n\n> **tracebacks_code_width** _([int](https://docs.python.org/3/library/functions.html#int), optional)_ \u2013 Number of code characters used to render tracebacks, or None for full width. Defaults to 88.\n\nTesting this, it is indeed possible to pass `tracebacks_code_width=None`, which produces the expected result when run.\n\nSo, the type hint should be `int | None` or alternatively `Optional[int]`. Otherwise type checkers complain:\n\n![Argument of type \"None\" cannot be assigned to parameter \"tracebacks_code_width\" of type \"int\" in function \"__init__\"       \"None\" is not assignable to \"int\"](https://github.com/user-attachments/assets/1618a4ae-f5e9-4a23-8535-9d3d47e80932)\n\n---\n\n<sub>\n\n- [X] I've checked [docs](https://rich.readthedocs.io/en/latest/introduction.html) and [closed issues](https://github.com/Textualize/rich/issues?q=is%3Aissue+is%3Aclosed) for possible solutions.\n- [X] I can't find my issue in the [FAQ](https://github.com/Textualize/rich/blob/master/FAQ.md).\n\n</sub>\n\n<details>\n<summary>Platform details (click to expand)</summary>\n\n```\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 <class 'rich.console.Console'> \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 A high level console interface.                                                  \u2502\n\u2502                                                                                  \u2502\n\u2502 \u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e \u2502\n\u2502 \u2502 <console width=254 ColorSystem.TRUECOLOR>                                    \u2502 \u2502\n\u2502 \u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f \u2502\n\u2502                                                                                  \u2502\n\u2502     color_system = 'truecolor'                                                   \u2502\n\u2502         encoding = 'utf-8'                                                       \u2502\n\u2502             file = <_io.TextIOWrapper name='<stdout>' mode='w' encoding='utf-8'> \u2502\n\u2502           height = 18                                                            \u2502\n\u2502    is_alt_screen = False                                                         \u2502\n\u2502 is_dumb_terminal = False                                                         \u2502\n\u2502   is_interactive = True                                                          \u2502\n\u2502       is_jupyter = False                                                         \u2502\n\u2502      is_terminal = True                                                          \u2502\n\u2502   legacy_windows = False                                                         \u2502\n\u2502         no_color = False                                                         \u2502\n\u2502          options = ConsoleOptions(                                               \u2502\n\u2502                        size=ConsoleDimensions(width=254, height=18),             \u2502\n\u2502                        legacy_windows=False,                                     \u2502\n\u2502                        min_width=1,                                              \u2502\n\u2502                        max_width=254,                                            \u2502\n\u2502                        is_terminal=True,                                         \u2502\n\u2502                        encoding='utf-8',                                         \u2502\n\u2502                        max_height=18,                                            \u2502\n\u2502                        justify=None,                                             \u2502\n\u2502                        overflow=None,                                            \u2502\n\u2502                        no_wrap=False,                                            \u2502\n\u2502                        highlight=None,                                           \u2502\n\u2502                        markup=None,                                              \u2502\n\u2502                        height=None                                               \u2502\n\u2502                    )                                                             \u2502\n\u2502            quiet = False                                                         \u2502\n\u2502           record = False                                                         \u2502\n\u2502         safe_box = True                                                          \u2502\n\u2502             size = ConsoleDimensions(width=254, height=18)                       \u2502\n\u2502        soft_wrap = False                                                         \u2502\n\u2502           stderr = False                                                         \u2502\n\u2502            style = None                                                          \u2502\n\u2502         tab_size = 8                                                             \u2502\n\u2502            width = 254                                                           \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u256d\u2500\u2500\u2500 <class 'rich._windows.WindowsConsoleFeatures'> \u2500\u2500\u2500\u2500\u256e\n\u2502 Windows features available.                           \u2502\n\u2502                                                       \u2502\n\u2502 \u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e \u2502\n\u2502 \u2502 WindowsConsoleFeatures(vt=False, truecolor=False) \u2502 \u2502\n\u2502 \u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f \u2502\n\u2502                                                       \u2502\n\u2502 truecolor = False                                     \u2502\n\u2502        vt = False                                     \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500 Environment Variables \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 {                                  \u2502\n\u2502     'CLICOLOR': None,              \u2502\n\u2502     'COLORTERM': 'truecolor',      \u2502\n\u2502     'COLUMNS': None,               \u2502\n\u2502     'JPY_PARENT_PID': None,        \u2502\n\u2502     'JUPYTER_COLUMNS': None,       \u2502\n\u2502     'JUPYTER_LINES': None,         \u2502\n\u2502     'LINES': None,                 \u2502\n\u2502     '",
+  "gold": [
+   "rich/logging.py"
+  ]
+ },
+ {
+  "id": "rich-3569",
+  "repo": "https://github.com/Textualize/rich.git",
+  "ref": "7d36119f8378b36129502c3281a7faffef837e02",
+  "issue": 3569,
+  "pr": 3718,
+  "merged_at": "2025-06-24",
+  "names_file": false,
+  "title": "[BUG]In the latest versions rich \"Title\" without color",
+  "body": "rich v 13.0.1  Title is painted over, see screenshot\r\nrich v13.9.4r Title unpainted, see screenshot\r\n\r\nOS GNU/Linux and OS Windows\r\n\r\n```python\r\nfrom rich.console import Console\r\nfrom rich.panel import Panel\r\nfrom rich.style import Style\r\nimport os\r\n\r\nconsole = Console()\r\nconsole.print(Panel(str(os.environ), title='[bold white]Title[/bold white]', style=Style(color=\"white\", bgcolor=\"blue\")))\r\n```\r\n![rich](https://github.com/user-attachments/assets/9eb0fd2e-13f9-4e2a-9b09-710c7d48f7ff)\r\nTitle should be like on the first screen (white on blue), in the second case (updated rich) white on dark (bug?)\r\n",
+  "gold": [
+   "rich/panel.py"
+  ]
+ },
+ {
+  "id": "rich-3517",
+  "repo": "https://github.com/Textualize/rich.git",
+  "ref": "e732952eb53e62bfe936192dd84fb5c1d4d5d4ee",
+  "issue": 3517,
+  "pr": 3518,
+  "merged_at": "2024-10-04",
+  "names_file": false,
+  "title": "[BUG] Post 13.8.1 table automatic highlighting no longer works",
+  "body": "- [x] I've checked [docs](https://rich.readthedocs.io/en/latest/introduction.html) and [closed issues](https://github.com/Textualize/rich/issues?q=is%3Aissue+is%3Aclosed) for possible solutions.\r\n- [x] I can't find my issue in the [FAQ](https://github.com/Textualize/rich/blob/master/FAQ.md).\r\n\r\n**Describe the bug**\r\n\r\nPost the 13.8.1 release, automatic highlighting of cell contents no longer seems to work.\r\n\r\nRunning the following\r\n```python\r\nfrom rich import print\r\nfrom rich.table import Table\r\n\r\nt = Table(highlight=True, show_header=False)\r\nt.add_row(\"1\", repr(\"FOO\"))\r\nprint(t)\r\n```\r\n\r\nWith release 13.7.1, one before 13.8.1, automatic highlighting works.\r\n\r\nBut with 13.8.1 or greater there's no automatic highlighting in the output.\r\n\r\n**Platform**\r\n<details>\r\n<summary>Click to expand</summary>\r\n\r\nWhat platform (Win/Linux/Mac) are you running on? What terminal software are you using?\r\n\r\n```\r\n(python -m rich.diagnose & pip freeze | grep rich) | clipcopy\r\n```\r\n```\r\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 <class 'rich.console.Console'> \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\r\n\u2502 A high level console interface.                                                  \u2502\r\n\u2502                                                                                  \u2502\r\n\u2502 \u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e \u2502\r\n\u2502 \u2502 <console width=265 None>                                                     \u2502 \u2502\r\n\u2502 \u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f \u2502\r\n\u2502                                                                                  \u2502\r\n\u2502     color_system = None                                                          \u2502\r\n\u2502         encoding = 'utf-8'                                                       \u2502\r\n\u2502             file = <_io.TextIOWrapper name='<stdout>' mode='w' encoding='utf-8'> \u2502\r\n\u2502           height = 38                                                            \u2502\r\n\u2502    is_alt_screen = False                                                         \u2502\r\n\u2502 is_dumb_terminal = False                                                         \u2502\r\n\u2502   is_interactive = False                                                         \u2502\r\n\u2502       is_jupyter = False                                                         \u2502\r\n\u2502      is_terminal = False                                                         \u2502\r\n\u2502   legacy_windows = False                                                         \u2502\r\n\u2502         no_color = False                                                         \u2502\r\n\u2502          options = ConsoleOptions(                                               \u2502\r\n\u2502                        size=ConsoleDimensions(width=265, height=38),             \u2502\r\n\u2502                        legacy_windows=False,                                     \u2502\r\n\u2502                        min_width=1,                                              \u2502\r\n\u2502                        max_width=265,                                            \u2502\r\n\u2502                        is_terminal=False,                                        \u2502\r\n\u2502                        encoding='utf-8',                                         \u2502\r\n\u2502                        max_height=38,                                            \u2502\r\n\u2502                        justify=None,                                             \u2502\r\n\u2502                        overflow=None,                                            \u2502\r\n\u2502                        no_wrap=False,                                            \u2502\r\n\u2502                        highlight=None,                                           \u2502\r\n\u2502                        markup=None,                                              \u2502\r\n\u2502                        height=None                                               \u2502\r\n\u2502                    )                                                             \u2502\r\n\u2502            quiet = False                                                         \u2502\r\n\u2502           record = False                                                         \u2502\r\n\u2502         safe_box = True                                                          \u2502\r\n\u2502             size = ConsoleDimensions(width=265, height=38)                       \u2502\r\n\u2502        soft_wrap = False                                                         \u2502\r\n\u2502           stderr = False                                                         \u2502\r\n\u2502            style = None                                                          \u2502\r\n\u2502         tab_size = 8                                                             \u2502\r\n\u2502            width = 265                                                           \u2502\r\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\r\n\u256d\u2500\u2500\u2500 <class 'rich._windows.WindowsConsoleFeatures'> \u2500\u2500\u2500\u2500\u256e\r\n\u2502 Windows features available.                           \u2502\r\n\u2502                                                       \u2502\r\n\u2502 \u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e \u2502\r\n\u2502 \u2502 WindowsConsoleFeatures(vt=False, truecolor=False) \u2502 \u2502\r\n\u2502 \u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f \u2502\r\n\u2502                                                       \u2502\r\n\u2502 truecolor = False                                     \u2502\r\n\u2502        vt = False                                     \u2502\r\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\r\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 Environment Variables \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\r\n\u2502 {'TERM': 'alacritty', 'COLORTERM': 'truecolor', 'CLICOLOR': None, 'NO_COLOR': None, 'TERM_PROGRAM': 'tmux', 'COLUMNS': None, 'LINES': None, 'JUPYTER_COLUMNS': None, 'JUPYTER_LINES': None, 'JPY_PARENT_PID': None, 'VSCODE_VERBOSE_LOGGING': None} \u2502\r\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
+  "gold": [
+   "rich/table.py"
+  ]
+ },
+ {
+  "id": "lark-1630",
+  "repo": "https://github.com/lark-parser/lark.git",
+  "ref": "bb11b5398b9a96865ff7c57e04739410273434df",
+  "issue": 1630,
+  "pr": 1632,
+  "merged_at": "2026-08-26",
+  "names_file": true,
+  "title": "Fix Template.search() to yield zero-variable matches",
+  "body": "Fix Template.search() in lark/tree_templates.py so it correctly yields matches when the template contains no template variables. Today, Template.match() returns an empty dict when a pattern with no variable placeholders successfully matches a subtree, which is the correct sentinel for \"match found, nothing to bind\". But search() checks the result with a plain truthiness test, and an empty dict is falsy in Python, so every zero-variable match is silently dropped. As a result, search() always returns an empty iterator when the template has no variables, and translate() never replaces anything in that case, even when the source pattern appears in the tree. The fix must distinguish between None (no match) and {} (match with no variable bindings), which is already the contract that match() documents and tests confirm.\n\nTwo existing tests in tests/test_tree_templates.py were written to match the broken behavior and assert an empty result for zero-variable templates; they must be corrected to assert the match that the fixed implementation correctly yields.",
+  "gold": [
+   "lark/tree_templates.py"
+  ]
+ },
+ {
+  "id": "lark-1618",
+  "repo": "https://github.com/lark-parser/lark.git",
+  "ref": "5892df12bd6badd3ee555db3b2ae54a4e5911147",
+  "issue": 1618,
+  "pr": 1619,
+  "merged_at": "2026-07-19",
+  "names_file": false,
+  "title": "Bug in lexer_callbacks, causing some callbacks to be skipped in some grammars",
+  "body": "## Bug description\n\nWhen two or more terminals each have both an `UnlessCallback` (they absorb a\nsame-priority keyword literal) **and** a `lexer_callbacks` entry, every user\ncallback except the last one silently never fires. The tokens themselves lex\ncorrectly, so nothing surfaces the drop.\n\n\n## Reproduce \n```python\nfrom lark import Lark\n\nfired = []\np = Lark(r'''\n    start: (A | B | AKW | BKW)+\n    A: /[a-z]+/\n    B: /[0-9]+/\n    AKW: \"foo\"\n    BKW: \"123\"\n    %ignore \" \"\n''', parser='lalr', lexer='basic',\n    lexer_callbacks={'A': lambda t: fired.append('A') or t,\n                     'B': lambda t: fired.append('B') or t})\n\nlist(p.lex(\"bar 456\"))\nprint(fired)   # actual: ['B']  \u2014 expected: ['A', 'B']\n```\n\n`\"bar\"` lexes as `A` and is never re-typed, yet the `A` callback doesn't run.\n\n## Cause\n\n`_build_scanner` creates each `CallChain` gate inside the loop over\n`user_callbacks`:\n\n```python\nself.callback[type_] = CallChain(self.callback[type_], f,\n                                 lambda t: t.type == type_)\n```\n\nThe lambda closes over the loop **variable** `type_` and only reads it when\ncalled \u2014 during lexing, after the loop has finished \u2014 so every gate compares\nagainst the *last* terminal's name. In the example above, `A`'s gate asks\n`t.type == \"B\"`.\n\nFix can be a simple one-line. I will create a PR soon, but meanwhile, this issue documents it.",
+  "gold": [
+   "lark/lexer.py"
+  ]
+ },
+ {
+  "id": "lark-1382",
+  "repo": "https://github.com/lark-parser/lark.git",
+  "ref": "eb015d1b5c236b22bf3215fd4a76c891262e1bf8",
+  "issue": 1382,
+  "pr": 1596,
+  "merged_at": "2026-05-25",
+  "names_file": true,
+  "title": "AssertionError when using templates",
+  "body": "**Describe the bug**\r\n\r\nAssertionError\r\n```\r\n$ python parser.py\r\nTraceback (most recent call last):\r\n  File \"/home/user/Projects/project/parser.py\", line 5, in <module>\r\n    parser = Lark.open(\"grammar.lark\")\r\n             ^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"/home/user/.config/nvim/venv/lib/python3.12/site-packages/lark/lark.py\", line 580, in open\r\n    return cls(f, **options)\r\n           ^^^^^^^^^^^^^^^^^\r\n  File \"/home/user/.config/nvim/venv/lib/python3.12/site-packages/lark/lark.py\", line 410, in __init__\r\n    self.terminals, self.rules, self.ignore_tokens = self.grammar.compile(self.options.start, terminals_to_keep)\r\n                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"/home/user/.config/nvim/venv/lib/python3.12/site-packages/lark/load_grammar.py\", line 710, in compile\r\n    terminals = [TerminalDef(name, transformer.transform(term_tree), priority)\r\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"/home/user/.config/nvim/venv/lib/python3.12/site-packages/lark/lexer.py\", line 126, in __init__\r\n    assert isinstance(pattern, Pattern), pattern\r\nAssertionError: Tree('template_usage', [NonTerminal('_string'), \"'\"])\r\n```\r\n\r\n**To Reproduce**\r\n\r\nThis grammar fails with `AssertionError`\r\n```python3\r\nstart: _strconst+\r\n_strconst: STRCONST_SQ\r\n         | STRCONST_BQ\r\n         | STRCONST_DQ\r\nSTRCONST_SQ: _string{\"'\"}\r\nSTRCONST_BQ: _string{\"`\"}\r\nSTRCONST_DQ: _string{\"\\\"\"}\r\n_string{quot}: quot /.*?/s /(?<!\\\\)(\\\\\\\\)*?/ quot\r\n```\r\n\r\nwhereas the same grammar, when expanded, works perfectly fine!\r\n```python3\r\nstart: _strconst+\r\n_strconst: STRCONST_SQ\r\n         | STRCONST_BQ\r\n         | STRCONST_DQ\r\nSTRCONST_SQ: \"'\"   /.*?/s /(?<!\\\\)(\\\\\\\\)*?/   \"'\"\r\nSTRCONST_BQ: \"`\"   /.*?/s /(?<!\\\\)(\\\\\\\\)*?/   \"`\"\r\nSTRCONST_DQ: \"\\\"\"  /.*?/s /(?<!\\\\)(\\\\\\\\)*?/   \"\\\"\"\r\n```",
+  "gold": [
+   "lark/load_grammar.py"
+  ]
+ },
+ {
+  "id": "lark-1579",
+  "repo": "https://github.com/lark-parser/lark.git",
+  "ref": "ae22d4fba99d767b40dcfc9c711eebbf6e04b136",
+  "issue": 1579,
+  "pr": 1586,
+  "merged_at": "2026-05-01",
+  "names_file": true,
+  "title": "`v_args` decorator retval type hint isn't correct, might as well be removed",
+  "body": "**Describe the bug**\n\nThe return value type hint for `v_args()` isn't fully correct\n\nhttps://github.com/lark-parser/lark/blob/52ef09dfe19b1bfb18a8d0a553b964363a0332d0/lark/visitors.py#L513\n\nWhen ` -> Callable[[_DECORATED], _DECORATED]` is removed entirely, i.e. the line changed to:\n\n```py\ndef v_args(inline: bool = False, meta: bool = False, tree: bool = False, wrapper: Optional[Callable] = None):\n```\n\nmy typechecker (pyright/basedpyright, i.e. pylance from VSCode) properly infers the return type of `transform()`\n\n**To Reproduce**\n\n```python\nfrom lark import Transformer, v_args, Token, Tree\n\n@v_args(meta=True)\nclass Foo(Transformer[Token, str]):\n    def __init__(self):\n        super().__init__()\n\n    def foo(self, meta, args):\n        return 'baz'\n\n\nbar = Foo().transform(Tree('foo', []))\nassert bar == 'baz'\n```\n\nwith ` -> Callable[[_DECORATED], _DECORATED]`, type inference breaks and `bar` is considered `Any | Unknown`\n\nwithout, `bar` is correctly considered `str`\n",
+  "gold": [
+   "lark/visitors.py"
+  ]
+ },
+ {
+  "id": "requests-7432",
+  "repo": "https://github.com/psf/requests.git",
+  "ref": "0b401c76b6e80a4eecf3c690085b2553f6e261ca",
+  "issue": 7432,
+  "pr": 7433,
+  "merged_at": "2026-05-12",
+  "names_file": false,
+  "title": "`prepare_body` stream detection regression",
+  "body": "<!-- Summary. -->\nRequests 2.34.0 changed the stream detection in PreparedRequest.prepare_body() from `hasattr(data, \"__iter__\")` to `isinstance(data, Iterable)`. This breaks file-like wrappers that expose `__iter__/read/tell/seek` via `__getattr__ delegation` (e.g. tqdm.wrapattr), because `isinstance(..., Iterable)` only checks the class MRO, not dynamic attribute delegation. As a result, `_body_position` is never recorded and the body cannot be rewound on 307/308 redirects.\n## Expected Result\n\nUpload completes successfully through the redirect, as it did in 2.33.1.\n\n## Actual Result\n\nThe redirected request sends an empty/consumed body. The server receives no data and the request times out:\n```\nrequests.exceptions.ReadTimeout: HTTPSConnectionPool(...): Read timed out. (read timeout=30)\n```\n\n## Reproduction Steps\n\n```python\nimport os\nimport requests\nfrom tqdm import tqdm\n\nwith open(\"testfile.txt\", \"wb\") as f:\n    f.write(b\"hello world \" * 1000)\n\nwith open(\"testfile.txt\", \"rb\") as f:\n    with tqdm.wrapattr(f, \"read\", total=os.path.getsize(\"testfile.txt\")) as wrapped:\n        # Any endpoint that 307 redirects to a presigned S3 URL\n        requests.put(\"https://your-api.example.com/upload\", data=wrapped, timeout=30)\n\n```\n\n## System Information\n\n    $ python -m requests.help\n\n```json\n{\n  \"chardet\": {\n    \"version\": null\n  },\n  \"charset_normalizer\": {\n    \"version\": \"3.4.7\"\n  },\n  \"cryptography\": {\n    \"version\": \"\"\n  },\n  \"idna\": {\n    \"version\": \"3.13\"\n  },\n  \"implementation\": {\n    \"name\": \"CPython\",\n    \"version\": \"3.13.5\"\n  },\n  \"platform\": {\n    \"release\": \"24.6.0\",\n    \"system\": \"Darwin\"\n  },\n  \"pyOpenSSL\": {\n    \"openssl_version\": \"\",\n    \"version\": null\n  },\n  \"requests\": {\n    \"version\": \"2.34.0\"\n  },\n  \"system_ssl\": {\n    \"version\": \"30000120\"\n  },\n  \"urllib3\": {\n    \"version\": \"2.5.0\"\n  },\n  \"using_charset_normalizer\": true,\n  \"using_pyopenssl\": false\n}\n```\n\n<!-- This command is only available on Requests v2.16.4 and greater. Otherwise,\nplease provide some basic information about your system (Python version,\noperating system, &c). -->\n",
+  "gold": [
+   "src/requests/models.py"
+  ]
+ },
+ {
+  "id": "requests-6332",
+  "repo": "https://github.com/psf/requests.git",
+  "ref": "61c324da43dd8b775d3930d76265538b3ca27bc1",
+  "issue": 6332,
+  "pr": 6333,
+  "merged_at": "2023-01-19",
+  "names_file": true,
+  "title": "Remove '<4' from python_requires",
+  "body": "## Summary\r\n\r\nAs discussed in the discuss.python topic [\"Use of \u201cless-than next-major-version\u201d (e.g., `<4`) in `python_requires` (setup.py)\"](https://discuss.python.org/t/use-of-less-than-next-major-version-e-g-4-in-python-requires-setup-py/1066) and [other places](https://iscinumpy.dev/post/bound-version-constraints/) there can be some side effects of adding `<4` to a library's `python_requires`. Following these discussions the use of `<4` for `python_requires` was removed from the PyPA's packaging guide in https://github.com/pypa/packaging.python.org/pull/850. While \r\n\r\nhttps://github.com/psf/requests/blob/61c324da43dd8b775d3930d76265538b3ca27bc1/setup.py#L97\r\n\r\ndoesn't pose an immediate breaking threat in 2023, it would be good to remove this upper cap and is using `python_requires` in a way that was not intended.",
+  "gold": [
+   "setup.py"
+  ]
+ },
+ {
+  "id": "requests-6027",
+  "repo": "https://github.com/psf/requests.git",
+  "ref": "0192aac24123735b3eaf9b08df46429bb770c283",
+  "issue": 6027,
+  "pr": 6028,
+  "merged_at": "2022-01-04",
+  "names_file": false,
+  "title": "Proxy authentication bug",
+  "body": "<!-- Summary. -->\r\n\r\nWhen using proxies in python 3.8.12, I get an error 407. Using any other version of python works fine. I am assuming it could be to do with this https://docs.python.org/3/whatsnew/3.8.html#notable-changes-in-python-3-8-12.\r\n\r\n<!-- What you expected. -->\r\n\r\nI should get a status of 200.\r\n\r\n<!-- What happened instead. -->\r\n\r\nI get a status code of 407.\r\n\r\n```python\r\nimport requests\r\n\r\n\r\nr = requests.get('https://example.org/', proxies=proxies) # You will need a proxy to test with, I am using a paid service.\r\nprint(r.status_code)\r\n\r\n```\r\n\r\n## System Information\r\n\r\n```json\r\n{\r\n  \"chardet\": {\r\n    \"version\": null\r\n  },\r\n  \"charset_normalizer\": {\r\n    \"version\": \"2.0.9\"\r\n  },\r\n  \"cryptography\": {\r\n    \"version\": \"\"\r\n  },\r\n  \"idna\": {\r\n    \"version\": \"3.3\"\r\n  },\r\n  \"implementation\": {\r\n    \"name\": \"CPython\",\r\n    \"version\": \"3.8.12\"\r\n  },\r\n  \"platform\": {\r\n    \"release\": \"5.13.0-7620-generic\",\r\n    \"system\": \"Linux\"\r\n  },\r\n  \"pyOpenSSL\": {\r\n    \"openssl_version\": \"\",\r\n    \"version\": null\r\n  },\r\n  \"requests\": {\r\n    \"version\": \"2.27.0\"\r\n  },\r\n  \"system_ssl\": {\r\n    \"version\": \"101010cf\"\r\n  },\r\n  \"urllib3\": {\r\n    \"version\": \"1.26.7\"\r\n  },\r\n  \"using_charset_normalizer\": true,\r\n  \"using_pyopenssl\": false\r\n}\r\n```",
+  "gold": [
+   "requests/utils.py"
+  ]
+ },
+ {
+  "id": "requests-5984",
+  "repo": "https://github.com/psf/requests.git",
+  "ref": "e2064a2c0512d0a93cf0162bf8936cf76e898ffc",
+  "issue": 5984,
+  "pr": 6017,
+  "merged_at": "2021-12-29",
+  "names_file": true,
+  "title": "url \"schema\" should be \"scheme\"",
+  "body": "https://github.com/psf/requests/blob/590350f8d094c216051510ed1dd18fe871b53b72/requests/models.py#L388-L392\r\n\r\nI don't believe the first part of a URL is ever called a \"schema.\" Exceptions and error messages referring to an incorrect schema are confusing, especially in contexts where actual schema errors are possible. If it isn't possible to change the `MissingSchema` exception (it looks like it is slated to be fixed in 3.x) please consider at least changing the error message.\r\n\r\nReferences:\r\nhttps://www.w3.org/Addressing/URL/url-spec.txt\r\nhttps://github.com/psf/requests/issues/4495",
+  "gold": [
+   "requests/exceptions.py",
+   "requests/models.py"
+  ]
+ },
+ {
+  "id": "seaborn-3801",
+  "repo": "https://github.com/mwaskom/seaborn.git",
+  "ref": "886c4a2c34e354ceb51b83e07eb4b9b854fd5386",
+  "issue": 3801,
+  "pr": 3944,
+  "merged_at": "2026-07-05",
+  "names_file": true,
+  "title": "Error for `histplot` with weights and explicit bins as numpy array",
+  "body": "When I try to make a `histplot` with weights and explicitly provided bin edges *as a numpy array*, e.g.:\r\n```\r\nimport numpy as np, seaborn as sns\r\n\r\nsns.histplot(x=np.random.rand(100), weights=np.ones(100), bins=np.linspace(0, 1, 11))\r\n```\r\nI get the error\r\n```\r\nValueError: The truth value of an array with more than one element is ambiguous. ...\r\n```\r\nIt arises in this line:\r\nhttps://github.com/mwaskom/seaborn/blob/b4e5f8d261d6d5524a00b7dd35e00a40e4855872/seaborn/distributions.py#L404\r\nand should be easily solvable by wrapping it in `is True`:\r\n```\r\nand (estimate_kws[\"bins\"] == \"auto\") is True\r\n```",
+  "gold": [
+   "seaborn/distributions.py"
+  ]
+ },
+ {
+  "id": "seaborn-3548",
+  "repo": "https://github.com/mwaskom/seaborn.git",
+  "ref": "2c115ed7626a236c772ee8a4eacdfa300c570e68",
+  "issue": 3548,
+  "pr": 3600,
+  "merged_at": "2023-12-28",
+  "names_file": false,
+  "title": "seaborn.objects: facet doesn't show x tick labels for the bottom subplots in each column if the corresponding last row is empty",
+  "body": "See the title. In the example below, I would expect the subplots H and I show the x tick labels, just like subplot J. Thank you. \r\n\r\n```python\r\nimport seaborn as sns\r\nimport seaborn.objects as so\r\n\r\ndiamonds = sns.load_dataset(\"diamonds\")\r\n\r\np = so.Plot(diamonds, x=\"carat\", y=\"price\").add(so.Dots())\r\np.facet(\"color\", wrap=3)\r\n```\r\n![test](https://github.com/mwaskom/seaborn/assets/47764802/2684b871-4ee7-4ff2-af47-1e186881c647)\r\n\r\n",
+  "gold": [
+   "seaborn/_core/plot.py"
+  ]
+ },
+ {
+  "id": "seaborn-3542",
+  "repo": "https://github.com/mwaskom/seaborn.git",
+  "ref": "863539d71e281d88a93de64581827b166d9e2f22",
+  "issue": 3542,
+  "pr": 3547,
+  "merged_at": "2023-11-04",
+  "names_file": false,
+  "title": "[BUG] Edge color with `catplot` with `kind=bar`",
+  "body": "Hello, \r\n\r\nWhen passing `edgecolor` to catplot for a bar, the argument doesn't reach the underlying `p.plot_bars` to generate the required output. \r\n\r\nCurrently there is a line \r\n`edgecolor = p._complement_color(kwargs.pop(\"edgecolor\", default), color, p._hue_map)`\r\n\r\nis _not_ passed into the block `elif kind==\"bar\"`.  A local \"hack\" I implemented is to add a `kwargs[\"edgecolor\"] = edgecolor` before `p.plot_bars` call. Let me know if I should provide more details. \r\n\r\nThis is on version `0.13.0`. ",
+  "gold": [
+   "seaborn/categorical.py"
+  ]
+ },
+ {
+  "id": "pylint-6444",
+  "repo": "https://github.com/pylint-dev/pylint.git",
+  "ref": "3883d7869bc9e7d279c6a5fea4b37c72b29b5f35",
+  "issue": 6444,
+  "pr": 11808,
+  "merged_at": "2026-11-17",
+  "names_file": false,
+  "title": "False negative for ``implicit-str-concat`` when it happens on a single line inside a multiline string with ``check-str-concat-over-line-jumps=no``",
+  "body": "### Bug description\r\n\r\n```python\r\n# There's an internal juxtaposition on the second line in a valid multiline\r\nprint(\r\n    \"Lorem ipsum dolor sit amet, consectetur adipiscing elit,\"\r\n    \" sed do eiusmod tempor \" \"incididunt ut labore et dolore \"  # [implicit-str-concat]\r\n    \"magna aliqua. Ut enim ad minim veniam, quis nostrud \"\r\n    \"exercitation ullamco laboris nisi ut aliquip ex ea \"\r\n)\r\n```\r\n\r\nThis is hard to fix because we use the tokenisation to detect this issue and the current tokenisation do not permit to handle it easily so it will have to be modified first.\r\n\r\n### Configuration\r\n\r\n```ini\r\n[STRING]\r\ncheck-str-concat-over-line-jumps=no\r\n```\r\n\r\n\r\n### Command used\r\n\r\n```shell\r\npylint a.py\r\n```\r\n\r\n\r\n### Pylint output\r\n\r\n```shell\r\n--------------------------------------------------------------------\r\nYour code has been rated at 10.00/10 (previous run: 0.00/10, +10.00)\r\n```\r\n\r\n\r\n### Expected behavior\r\n\r\n``implicit-str-concat`` on the second line.\r\n\r\n### Pylint version\r\n\r\n```shell\r\npylint 2.14.0-dev0\r\nastroid 2.11.3\r\nPython 3.8.10 (default, Mar 15 2022, 12:22:08) \r\n[GCC 9.4.0]\r\n```\r\n",
+  "gold": [
+   "pylint/checkers/strings.py"
+  ]
+ },
+ {
+  "id": "pylint-11791",
+  "repo": "https://github.com/pylint-dev/pylint.git",
+  "ref": "2ca9b8c6fb6d4e77b4a2a22a29c971bcab05a052",
+  "issue": 11791,
+  "pr": 11793,
+  "merged_at": "2026-11-14",
+  "names_file": true,
+  "title": "`bad-dunder-name` reports `__prepare__`, `__mro_entries__`, `__buffer__`, `__release_buffer__` and `__replace__`",
+  "body": "### Bug description\n\n`bad-dunder-name` reports five data model methods missing from `pylint/constants.py`. #8613 and #10435 were the same gap for other names.\n\n```python\n\"\"\"Data model methods that bad-dunder-name does not know.\"\"\"\n\n\nclass Meta(type):\n    @classmethod\n    def __prepare__(mcs, name, bases, **kwargs):  # PEP 3115\n        return {}\n\n\nclass Base:\n    def __mro_entries__(self, bases):  # PEP 560\n        return (object,)\n\n\nclass Buffer:\n    def __buffer__(self, flags):  # PEP 688, Python 3.12\n        return memoryview(b\"x\")\n\n    def __release_buffer__(self, view):  # PEP 688, Python 3.12\n        view.release()\n\n\nclass Point:\n    def __replace__(self, **changes):  # copy.replace, Python 3.13\n        return self\n```\n\n### Configuration\n\n_No response_\n\n### Command used\n\n```shell\npylint --py-version=3.13 --load-plugins=pylint.extensions.dunder --disable=all --enable=bad-dunder-name dunders.py\n```\n\n### Pylint output\n\n```python\n************* Module dunders\ndunders.py:6:4: W3201: Bad or misspelled dunder method name __prepare__. (bad-dunder-name)\ndunders.py:11:4: W3201: Bad or misspelled dunder method name __mro_entries__. (bad-dunder-name)\ndunders.py:16:4: W3201: Bad or misspelled dunder method name __buffer__. (bad-dunder-name)\ndunders.py:19:4: W3201: Bad or misspelled dunder method name __release_buffer__. (bad-dunder-name)\ndunders.py:24:4: W3201: Bad or misspelled dunder method name __replace__. (bad-dunder-name)\n```\n\n### Expected behavior\n\nNo message, with the PEP 688 pair under `(3, 12)` and `__replace__` under `(3, 13)`.\n\n### Pylint version\n\n```shell\npylint 4.2.0-dev0 (main at 79c8d0c)\nastroid 4.3.4\nPython 3.12.12 (main, Oct 28 2025, 11:52:25) [Clang 20.1.4 ]\n```\n\n### OS / Environment\n\nmacOS 26.7.2\n\n### Additional dependencies\n\n_No response_\n\nWant the `constants.py` change with a functional test?\n",
+  "gold": [
+   "pylint/constants.py"
+  ]
+ },
+ {
+  "id": "pylint-11763",
+  "repo": "https://github.com/pylint-dev/pylint.git",
+  "ref": "0fb77a0d01e65922215fb7b11ce6d96dc88fa0c6",
+  "issue": 11763,
+  "pr": 11764,
+  "merged_at": "2026-11-18",
+  "names_file": true,
+  "title": "deprecated-class misses classes when a module is listed for more than one Python version",
+  "body": "### Bug description\n\n`deprecated-class` misses classes that were deprecated in an older Python version, when a newer Python version adds more deprecated classes to the same module.\n\nIn `pylint/checkers/stdlib.py`, `DEPRECATED_CLASSES` maps a version to `{module: {classes}}`. The checker builds its table with `dict.update`:\n\n```python\nfor since_vers, class_list in DEPRECATED_CLASSES.items():\n    if since_vers <= sys.version_info:\n        self._deprecated_classes.update(class_list)\n```\n\nSo when a module is listed under two versions, the later set replaces the earlier one instead of being added to it. Five modules are listed more than once: `typing` (3.11, 3.12, 3.14), `asyncio` (3.12, 3.14), `importlib.abc` (3.3, 3.12), `ast` (3.12, 3.15) and `webbrowser` (3.11, 3.15).\n\nOn Python 3.14:\n\n```python\n# pylint: disable=missing-module-docstring,unused-import,no-name-in-module\nimport asyncio\nfrom importlib.abc import Finder\nfrom typing import ByteString, Text\n\nasyncio.SafeChildWatcher()\nasyncio.DefaultEventLoopPolicy()\n```\n\n### Configuration\n\n_No response_\n\n### Command used\n\n```shell\npylint repro.py\n```\n\n### Pylint output\n\n```python\nrepro.py:7:0: W4904: Using deprecated class DefaultEventLoopPolicy of module asyncio (deprecated-class)\n```\n\n### Expected behavior\n\nAll five deprecated classes are reported:\n\n```python\nrepro.py:3:0: W4904: Using deprecated class Finder of module importlib.abc (deprecated-class)\nrepro.py:4:0: W4904: Using deprecated class ByteString of module typing (deprecated-class)\nrepro.py:4:0: W4904: Using deprecated class Text of module typing (deprecated-class)\nrepro.py:6:0: W4904: Using deprecated class SafeChildWatcher of module asyncio (deprecated-class)\nrepro.py:7:0: W4904: Using deprecated class DefaultEventLoopPolicy of module asyncio (deprecated-class)\n```\n\nOnly the 3.14 entries for `typing` and `asyncio` survive, so the 3.11 and 3.12 ones (`Text`, `ByteString`, `Hashable`, `Sized`, the child watchers) are lost. `importlib.abc.Finder` is lost from Python 3.12 on. On Python 3.15 the `ast` node classes (`Num`, `Str`, ...) and `webbrowser.MacOSX` will be lost in the same way.\n\n### Pylint version\n\n```shell\npylint 4.2.0-dev0 (main, 278fc1b)\nastroid 4.3.4\nPython 3.14.6\n```\n\n### OS / Environment\n\nmacOS\n\n### Additional dependencies\n\n_No response_\n",
+  "gold": [
+   "pylint/checkers/stdlib.py"
+  ]
+ },
+ {
+  "id": "client_python-707",
+  "repo": "https://github.com/prometheus/client_python.git",
+  "ref": "ff51c4892cf42d69b9be87d0357ed85725ffe98d",
+  "issue": 707,
+  "pr": 1184,
+  "merged_at": "2026-06-24",
+  "names_file": false,
+  "title": "Calling clear() on Counter without labels fails",
+  "body": "To reproduce:\r\n```\r\nfrom prometheus_client import Counter\r\n\r\nc = Counter(\"c\", \"c\")\r\nc.inc()\r\nc.clear()\r\n```\r\n\r\nThe error returned is: \r\n```\r\nAttributeError: 'Counter' object has no attribute '_lock'\r\n```\r\n\r\nIs using .clear() in this way supported?",
+  "gold": [
+   "prometheus_client/metrics.py"
+  ]
+ },
+ {
+  "id": "client_python-1064",
+  "repo": "https://github.com/prometheus/client_python.git",
+  "ref": "1cf53feae63b6ecb0bd76eee80582a0fba957e09",
+  "issue": 1064,
+  "pr": 1156,
+  "merged_at": "2026-02-09",
+  "names_file": false,
+  "title": "push_to_gateway: handling of spaces in group key values",
+  "body": "Spaces in a group key value, come back as \"+\":\r\n\r\nreproduction:\r\n(assumes docker interface at 172.17.0.1)\r\n1. Start PGW: `docker run -it --rm -p 9091:9091 prom/pushgateway:v1.6.2`\r\n2. Push metrics and read back\r\n   ```\r\n   docker run -it -e PIP_ROOT_USER_ACTION=ignore --rm python:3.10 bash -c \"\r\n   pip --disable-pip-version-check install -q prometheus-client && \\\r\n   python3 << 'EOF'\r\n   from prometheus_client import push_to_gateway\r\n   from prometheus_client.metrics_core import GaugeMetricFamily\r\n   from prometheus_client.registry import Collector, CollectorRegistry   \r\n   m1 = GaugeMetricFamily(name='spaces_in_group_key_values_status', documentation='N/A')   \r\n   class _CustomCollector(Collector):\r\n       def collect(self):\r\n           yield m1   \r\n   registry = CollectorRegistry()\r\n   registry.register(_CustomCollector())   \r\n   push_to_gateway('http://172.17.0.1:9091',job='job_name',grouping_key={'label': 'value with spaces'},registry=registry)\r\n   EOF\r\n   \"; curl -s http://172.17.0.1:9091/metrics | grep spaces\r\n   ```\r\n\r\nexpected output:\r\n```\r\npush_failure_time_seconds{instance=\"\",job=\"job_name\",label=\"value with spaces\"} 0\r\npush_time_seconds{instance=\"\",job=\"job_name\",label=\"value with spaces\"} 1.7290223660476923e+09\r\n```\r\n\r\nactual output:\r\n```\r\npush_failure_time_seconds{instance=\"\",job=\"job_name\",label=\"value+with+spaces\"} 0\r\npush_time_seconds{instance=\"\",job=\"job_name\",label=\"value+with+spaces\"} 1.7290223660476923e+09\r\n```",
+  "gold": [
+   "prometheus_client/exposition.py"
+  ]
+ }
+]

@@ -1,0 +1,244 @@
+[
+ {
+  "id": "click-2705",
+  "repo": "https://github.com/pallets/click.git",
+  "ref": "d3e3852eba45a6f7ce0ae5e02ca49106e228add6",
+  "issue": 2705,
+  "pr": 2729,
+  "merged_at": "2024-05-21",
+  "names_file": false,
+  "title": "Setting color=True in runner.invoke on windows strips ansi codes",
+  "body": "I am trying to test that a click command uses colors correctly. I've set the `color=True` argument to `runner.invoke` and this keeps the ansi escape codes as expected on Linux. However, on Windows these are completely stripped, as if `color=False` was set.\r\n\r\nI did see #2606 and #2607, but testing the change there isn't enough to fix this for me. I think the problem is that `color=True` isn't set in the `Context` on Windows and therefore `ctx.color` is still `None` in [`resolve_color_default`](https://github.com/pallets/click/blob/f8857cb03268b5b952b88b2acb3e11d9f0f7b6e4/src/click/globals.py#L62-L65), despite `color=True` being passed to `invoke`.\r\n\r\nEnvironment:\r\n\r\n- Python version: 3.8 - 3.12\r\n- Click version: 8.1.7",
+  "gold": [
+   "src/click/testing.py"
+  ],
+  "screen": "wrong"
+ },
+ {
+  "id": "click-2968",
+  "repo": "https://github.com/pallets/click.git",
+  "ref": "ddede2147c9370ab8275f81db4826b6895d2e7dc",
+  "issue": 2968,
+  "pr": 2969,
+  "merged_at": "2026-04-29",
+  "names_file": false,
+  "title": "backspace and line-wrapping acting strange on Linux",
+  "body": "When running any app using click.prompt on linux, something weird happens with backspace.\n\n### Recording\nThis screen recording shows 2 letters being removed when I hit backspace once, and the prompt being deleted when I backspace the entire line.\n\n![Image](https://github.com/user-attachments/assets/dd505b9f-b412-49e0-aceb-d878cd291552)\n([asciinema link](https://asciinema.org/a/qWORhMIcnEuG3iLtLvm9FwkhY))\n\nThe returned input is also different from the text shown on screen.\n\n### Environment:\n\n- Python version: 3.13.3\n- Click version: 8.2.1\n\n\n### Cause:\n\ntermui contains a workaround for windows where it prints a readline prompt itself. On linux, this confuses readline so things like backspace/ctrl-backspace and line wrapping don't work correctly.\n\nThis can be fixed by letting readline handling the prompt on linux: #2969 ",
+  "gold": [
+   "src/click/termui.py"
+  ],
+  "screen": "right"
+ },
+ {
+  "id": "client_python-340",
+  "repo": "https://github.com/prometheus/client_python.git",
+  "ref": "d7c70f29614b402a4dfdabdb5829defd620ff40d",
+  "issue": 340,
+  "pr": 356,
+  "merged_at": "2018-12-11",
+  "names_file": false,
+  "title": "HTTP server leaks memory in python3.7.1",
+  "body": "I'm using version `0.4.2`, and it seems like the default http server, started via `start_http_server` leaks memory on every request.\r\n\r\nRepro script:\r\n```python\r\n#!/usr/bin/env python3\r\nimport gc\r\nimport time\r\nimport tracemalloc\r\nfrom random import randint\r\n\r\nfrom prometheus_client import Summary, start_http_server\r\n\r\n# Create a metric to track time spent and requests made.\r\nREQUEST_TIME = Summary('request_processing_seconds',\r\n                       'Time spent processing request')\r\n\r\n\r\n# Decorate function with metric.\r\n@REQUEST_TIME.time()\r\ndef process_request(t):\r\n    \"\"\"A dummy function that takes some time.\"\"\"\r\n    time.sleep(t)\r\n\r\n\r\nif __name__ == '__main__':\r\n    # Start up the server to expose the metrics.\r\n    start_http_server(8000)\r\n    tracemalloc.start()\r\n    snapshot = tracemalloc.take_snapshot()\r\n    # Generate some requests.\r\n    while True:\r\n        process_request(randint(1, 5))\r\n        gc.collect()\r\n        snapshot2 = tracemalloc.take_snapshot()\r\n        top_stats = snapshot2.compare_to(snapshot, 'lineno')\r\n        print(\"[ Top 5 differences ]\")\r\n        for stat in top_stats[:5]:\r\n            print(stat)\r\n```\r\n\r\nIf you kick off the above script and then do:\r\n\r\n```bash\r\nwhile true; do curl localhost:8000; done\r\n```\r\n\r\nyou can observe its memory footprint growing on every iteration:\r\n\r\n```\r\n[ Top 5 differences ]\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:799: size=946 KiB (+946 KiB), count=1682 (+1682), average=576 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:365: size=868 KiB (+868 KiB), count=1683 (+1683), average=528 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:500: size=422 KiB (+422 KiB), count=6753 (+6753), average=64 B\r\n/Users/jose/code/prometheus-mem-leak/.venv/lib/python3.7/site-packages/prometheus_client/core.py:802: size=354 KiB (+354 KiB), count=5027 (+5027), average=72 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:899: size=263 KiB (+263 KiB), count=3366 (+3366), average=80 B\r\n[ Top 5 differences ]\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:799: size=992 KiB (+992 KiB), count=1763 (+1763), average=576 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:365: size=910 KiB (+910 KiB), count=1764 (+1764), average=528 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:500: size=443 KiB (+443 KiB), count=7078 (+7078), average=64 B\r\n/Users/jose/code/prometheus-mem-leak/.venv/lib/python3.7/site-packages/prometheus_client/core.py:802: size=370 KiB (+370 KiB), count=5266 (+5266), average=72 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:899: size=276 KiB (+276 KiB), count=3528 (+3528), average=80 B\r\n[ Top 5 differences ]\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:799: size=1063 KiB (+1063 KiB), count=1889 (+1889), average=576 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:365: size=974 KiB (+974 KiB), count=1889 (+1889), average=528 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:500: size=474 KiB (+474 KiB), count=7584 (+7584), average=64 B\r\n/Users/jose/code/prometheus-mem-leak/.venv/lib/python3.7/site-packages/prometheus_client/core.py:802: size=397 KiB (+397 KiB), count=5639 (+5639), average=72 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:899: size=295 KiB (+295 KiB), count=3778 (+3778), average=80 B\r\n[ Top 5 differences ]\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:799: size=1115 KiB (+1115 KiB), count=1982 (+1982), average=576 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:365: size=1022 KiB (+1022 KiB), count=1983 (+1983), average=528 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:500: size=497 KiB (+497 KiB), count=7956 (+7956), average=64 B\r\n/Users/jose/code/prometheus-mem-leak/.venv/lib/python3.7/site-packages/prometheus_client/core.py:802: size=416 KiB (+416 KiB), count=5922 (+5922), average=72 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:899: size=310 KiB (+310 KiB), count=3966 (+3966), average=80 B\r\n[ Top 5 differences ]\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:799: size=1151 KiB (+1151 KiB), count=2046 (+2046), average=576 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:365: size=1055 KiB (+1055 KiB), count=2047 (+2047), average=528 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:500: size=514 KiB (+514 KiB), count=8213 (+8213), average=64 B\r\n/Users/jose/code/prometheus-mem-leak/.venv/lib/python3.7/site-packages/prometheus_client/core.py:802: size=430 KiB (+430 KiB), count=6108 (+6108), average=72 B\r\n/usr/local/Cellar/python/3.7.1/Frameworks/Python.framework/Versions/3.7/lib/python3.7/threading.py:899: size=320 KiB (+320 KiB), count=4094 (+4094), average=80 B\r\n```\r\n\r\nit's clearly coming from the server, because as soon as you stop the `curl`, memory usage stops growing",
+  "gold": [
+   "prometheus_client/exposition.py"
+  ],
+  "screen": "right"
+ },
+ {
+  "id": "flask-4295",
+  "repo": "https://github.com/pallets/flask.git",
+  "ref": "372066983fb206d4871a4a98c8db8b3953ce4394",
+  "issue": 4295,
+  "pr": 4298,
+  "merged_at": "2021-11-15",
+  "names_file": false,
+  "title": "error handler type check fails",
+  "body": "In my project, I had the same situation as described in #4095 and my workaround was the same (casting exception to appropriate type). Reading release notes for Flask 2.0.2 I wanted to try to remove the `cast`, however, `mypy` is complaining about incompatible types. \r\n\r\nThe example I am using is:\r\n```python\r\n    # other stuff omitted for brevity, e.g. log initialization, import jsonify, etc\r\n    from flask.typing import ResponseReturnValue\r\n\r\n    @app.errorhandler(Exception)\r\n    def handle_any_exception(e: Exception) -> ResponseReturnValue:\r\n        \"\"\"\r\n        Base exception handler, just log an exception and return 500\r\n        \"\"\"\r\n        log.exception(\"unexpected error\")\r\n        return jsonify({\r\n            \"message\": str(e)\r\n        }), 500\r\n```\r\n\r\nError `mypy` is reporting:\r\n```\r\nxxx/__init__.py: note: In function \"register_error_handlers\":\r\nxxx/__init__.py:115: error: Argument 1 has incompatible type\r\n\"Callable[[Exception], Union[Union[Response, Any, Dict[str, Any], Generator[Any, None, None]], Tuple[Union[Response, Any, Dict[str, Any], Generator[Any, None, None]], Union[Headers, Dict[str, Union[str, List[str], Tuple[str, ...]]], List[Tuple[str, Union[str, List[str], Tuple[str, ...]]]]]], Tuple[Union[Response, Any, Dict[str, Any], Generator[Any, None, None]], int], Tuple[Union[Response, Any, Dict[str, Any], Generator[Any, None, None]], int, Union[Headers, Dict[str, Union[str, List[str], Tuple[str, ...]]], List[Tuple[str, Union[str, List[str], Tuple[str, ...]]]]]], Callable[[Dict[str, Any], StartResponse], Iterable[bytes]]]]\";\r\nexpected \"ErrorHandlerCallable[Exception]\"  [arg-type]\r\n        @app.errorhandler(Exception)\r\n         ^\r\nFound 1 error in 1 file (checked 8 source files)\r\n```\r\n\r\nUsing `app.register_error_handler` gives the same result. \r\n\r\nWith 2.0.2 release, `cast` is not a workaround any more, since it fails before that. \r\n\r\nOf course, I did not need `cast` here earlier, since I am handling the base exception, but the same behavior exists when I am trying to handle `werkzeug.exceptions.HTTPException`. \r\n\r\nI expected `mypy` type check to pass with provided code.\r\n\r\nEnvironment:\r\n\r\n- Python version: 3.10.0 and 3.9.7\r\n- Flask version: 2.0.2\r\n",
+  "gold": [
+   "src/flask/typing.py"
+  ],
+  "screen": "right"
+ },
+ {
+  "id": "httpx-1323",
+  "repo": "https://github.com/encode/httpx.git",
+  "ref": "320bfe1d0e2428561b392537c750543f13c4a8e5",
+  "issue": 1323,
+  "pr": 1324,
+  "merged_at": "2020-09-25",
+  "names_file": false,
+  "title": "ResponseNotRead raises since v.0.15.0",
+  "body": "### Checklist\r\n\r\n- [x] The bug is reproducible against the latest release and/or `master`.\r\n\r\n### Describe the bug\r\nResponse behaviour has been changed since 0.15.0, so that calling json() on response instance raises ResponseNotRead exception.\r\n\r\n### To reproduce\r\nimport httpx\r\nr = httpx.Response(200, content='content')\r\nresult = r.json()\r\n\r\n### Expected behavior\r\nresult = 'content'\r\n\r\n### Actual behavior\r\nhttpx.ResponseNotRead: Attempted to access response content, without having called `read()` after a streaming response.\r\n\r\n\r\n### Environment\r\n\r\n- OS: Linux\r\n- Python version:  3.8.2\r\n- HTTPX version: 0.15.3\r\n- Async environment: asyncio\r\n- HTTP proxy: no\r\n- Custom certificates: no\r\n\r\n",
+  "gold": [
+   "httpx/_models.py"
+  ],
+  "screen": "right"
+ },
+ {
+  "id": "httpx-646",
+  "repo": "https://github.com/encode/httpx.git",
+  "ref": "6c69e0936b0ee1849f0749f04113ec3e6c92c9ff",
+  "issue": 646,
+  "pr": 649,
+  "merged_at": "2019-12-20",
+  "names_file": false,
+  "title": "ssl.SSLError: [SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:852)",
+  "body": "Hi guys by any chance any of you have seen this issue when using httpx + trio, if so how did you manage to fix it?\r\nThis is happening when starting a request to an IP on port 80 that then redirects to 443.\r\n\r\n```\r\nTraceback (most recent call last):\r\n  File \"/home/project/lib/python3.6/site-packages/trio/_ssl.py\", line 466, in _retry\r\n    ret = fn(*args)\r\n  File \"/usr/lib/python3.6/ssl.py\", line 689, in do_handshake\r\n    self._sslobj.do_handshake()\r\nssl.SSLError: [SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:852)\r\n```",
+  "gold": [
+   "httpx/client.py",
+   "httpx/models.py"
+  ],
+  "screen": "wrong"
+ },
+ {
+  "id": "lark-1154",
+  "repo": "https://github.com/lark-parser/lark.git",
+  "ref": "c9b697ec4546f247f4b3f22bcac4760215caff43",
+  "issue": 1154,
+  "pr": 1252,
+  "merged_at": "2023-02-19",
+  "names_file": false,
+  "title": "exception str() failed in `UnexpectedCharacters` because of 'PatternRE' has no attribute 'raw'",
+  "body": "**Describe the bug**\r\n\r\nLark v1.1.2\r\n\r\nThe standalone parser generated with `python -m lark.tools.standalone` appears to have an issue with the `PatternRE`/`PatternStr` subclasses because when I get an `UnexpectedCharacters` error, it's exception formatting fails because of \r\n\r\n```\r\nkraken.lang._generated_parser.UnexpectedCharactersTraceback (most recent call last):\r\n  File \".venvs/3.9/lib/python3.9/site-packages/kraken/lang/_generated_parser.py\", line 206, in __str__\r\n    message += self._format_expected(self.allowed)\r\n  File \".venvs/3.9/lib/python3.9/site-packages/kraken/lang/_generated_parser.py\", line 143, in _format_expected\r\n    expected = [d[t_name].user_repr() if t_name in d else t_name for t_name in expected]\r\n  File \".venvs/3.9/lib/python3.9/site-packages/kraken/lang/_generated_parser.py\", line 143, in <listcomp>\r\n    expected = [d[t_name].user_repr() if t_name in d else t_name for t_name in expected]\r\n  File \".venvs/3.9/lib/python3.9/site-packages/kraken/lang/_generated_parser.py\", line 1187, in user_repr\r\n    return self.pattern.raw or self.name\r\nAttributeError: 'PatternRE' object has no attribute 'raw'\r\n```\r\n\r\n**To Reproduce**\r\n\r\n* Take some Lark grammar\r\n* Generate a standalone parser\r\n* Feed it some input that results in an `UnexpectedCharacters` error\r\n\r\nIf it helps, I attached the standalone parser that was generated on my side:\r\n\r\n[_generated_parser.py.zip](https://github.com/lark-parser/lark/files/8782534/_generated_parser.zip)\r\n\r\n",
+  "gold": [
+   "lark/lexer.py"
+  ],
+  "screen": "right"
+ },
+ {
+  "id": "pydantic-12492",
+  "repo": "https://github.com/pydantic/pydantic.git",
+  "ref": "3bcc454d132f65dcd9d524a6638ec003fb9771c8",
+  "issue": 12492,
+  "pr": 12494,
+  "merged_at": "2025-11-07",
+  "names_file": false,
+  "title": "Duplicated models in JSON schema generation",
+  "body": "### Initial Checks\n\n- [x] I confirm that I'm using Pydantic V2\n\n### Description\n\nWhen Pydantic models are \"deeply\" \"nested\" (one of the attribute is also a Pydantic model), the `GenerateJsonSchema.generate_definitions` function sometimes creates duplicated identical schema (e.g. Schema-Input and Schema-Output).\n\nI initially created a [discussion in FastAPI repository]( https://github.com/fastapi/fastapi/discussions/14288#discussioncomment-14883512), thinking it was a bug in fastapi itself.\n\nTurns out it's a bug in pydantic. See code to reproduce the bug.\n\n### Example Code\n\n```Python\nfrom pydantic.json_schema import GenerateJsonSchema\nfrom pydantic import BaseModel\n\nREF_TEMPLATE = \"#/components/schemas/{model}\"\n\nschema_generator = GenerateJsonSchema(ref_template=REF_TEMPLATE)\n\n\nclass Level3(BaseModel):\n    level_4: str\n\n\nclass Level2(BaseModel):\n    # if level_3 is a str, the test passes. If it's Level3, it fails.\n    level_3: Level3\n    # level_3: str\n\n\nclass Level1(BaseModel):\n    level_2: Level2\n\n\ninputs = [\n    (Level1, \"validation\", Level1.__pydantic_core_schema__),\n    (Level1, \"serialization\", Level1.__pydantic_core_schema__),\n]\n\n\nfield_mapping, definitions = schema_generator.generate_definitions(inputs=inputs)\n\n\nassert \"Level1\" in definitions\nassert \"Level1-Input\" not in definitions\nassert \"Level1-Output\" not in definitions\n```\n\n### Python, Pydantic & OS Version\n\n```Text\npydantic version: 2.12.2\n        pydantic-core version: 2.41.4\n          pydantic-core build: profile=release pgo=false\n               python version: 3.13.3 (main, May 17 2025, 13:30:59) [Clang 20.1.4 ]\n                     platform: macOS-15.6-arm64-arm-64bit-Mach-O\n             related packages: fastapi-0.119.0 mypy-1.18.2 email-validator-2.3.0 typing_extensions-4.15.0\n                       commit: unknown\n```",
+  "gold": [
+   "pydantic/json_schema.py"
+  ],
+  "screen": "right"
+ },
+ {
+  "id": "pylint-11647",
+  "repo": "https://github.com/pylint-dev/pylint.git",
+  "ref": "a0eb08f72ae8d741fdf11c722a1793c0d8febd3e",
+  "issue": 11647,
+  "pr": 11648,
+  "merged_at": "2026-10-25",
+  "names_file": false,
+  "title": "False-positive `undefined-variable` with `:=` and blank type annotation",
+  "body": "```py\n# pylint: enable=undefined-variable\ndef func():\n    x: int\n    return [\n        x  # <-- error\n        for i in range(2)\n        if (x := i)\n    ]\n```\n\n```py\nE0602: Undefined variable 'x' (undefined-variable)\n```\n\nRemoving `x: int` resolves the error.",
+  "gold": [
+   "pylint/checkers/variables.py"
+  ],
+  "screen": "right"
+ },
+ {
+  "id": "pylint-7545",
+  "repo": "https://github.com/pylint-dev/pylint.git",
+  "ref": "0627ac599f116b45bf810d5f0b73e75d36b6930e",
+  "issue": 7545,
+  "pr": 11529,
+  "merged_at": "2026-10-07",
+  "names_file": false,
+  "title": "False positive `used-before-assignment` with multi-item `with` statement and tuple target",
+  "body": "### Bug description\r\n\r\nThe `used-before-assignment` check reports false positive for the combination of multi-item `with` statement and tuple target.\r\n\r\n```python\r\nimport contextlib\r\n\r\n\r\n@contextlib.contextmanager\r\ndef f():\r\n    yield (\"A\", \"B\")\r\n\r\n\r\n@contextlib.contextmanager\r\ndef g(_):\r\n    yield \"C\"\r\n\r\n\r\nwith f() as (a, b), g(a) as c:\r\n    pass\r\n```\r\n\r\n### Configuration\r\n\r\n_No response_\r\n\r\n### Command used\r\n\r\n```shell\r\npylint --disable=missing-docstring --disable=invalid-name test.py\r\n```\r\n\r\n\r\n### Pylint output\r\n\r\n```shell\r\n************* Module test\r\ntest.py:14:22: E0601: Using variable 'a' before assignment (used-before-assignment)\r\n\r\n------------------------------------------------------------------\r\nYour code has been rated at 2.86/10 (previous run: 2.86/10, +0.00)\r\n```\r\n\r\n\r\n### Expected behavior\r\n\r\nNo error.\r\n\r\n### Pylint version\r\n\r\n```shell\r\npylint 2.15.3\r\nastroid 2.12.10\r\nPython 3.10.6 (main, Aug 10 2022, 11:40:04) [GCC 11.3.0]\r\n```\r\n\r\n\r\n### OS / Environment\r\n\r\n_No response_\r\n\r\n### Additional dependencies\r\n\r\n_No response_",
+  "gold": [
+   "pylint/checkers/utils.py"
+  ],
+  "screen": "wrong"
+ },
+ {
+  "id": "pytest-12860",
+  "repo": "https://github.com/pytest-dev/pytest.git",
+  "ref": "32e3ddb2379865c24201f9391086bfefd940b8e8",
+  "issue": 12860,
+  "pr": 14576,
+  "merged_at": "2026-06-25",
+  "names_file": false,
+  "title": "Better reporting for \"dict subset\" comparison",
+  "body": "#### Preface\r\n\r\nPython has a way of checking that one dict is a subset of another one, as highlighed in https://github.com/pytest-dev/pytest/issues/2376#issuecomment-338407594. This is quite a nifty feature that allows for partial checks when you don't want to check all the fields e.g., some of them are not stable, so you want to split the checks:\r\n\r\n```python\r\ndef test_unstable():\r\n    dict = {\"a\": 42, \"b\": random.random()}\r\n\r\n    assert dict.items() >= {\"a\": 42}.items()\r\n    assert 0 < dict[\"b\"] <= 1\r\n```\r\n\r\nor the `dict` has too many irrelevant items and you don't want to list them all just to check a couple of interesting ones:\r\n\r\n```python\r\ndef test_irrelevant():\r\n    dict = requests.get(\"https://example.com/big-json-with-lots-of-fields\")\r\n\r\n    assert dict.items() >= {\"a\": 42, \"b\": \"a113\"}.items()\r\n```\r\n\r\n#### What's the problem this feature will solve?\r\n\r\nDescribed approach works perfectly fine from the functional standpoint however since there is no dedicated handling of this case, reporting fallbacks to `repr` of the `ItemsView`:\r\n\r\n```python\r\n    def test_big_left():\r\n        left = {\"a\": 1, \"b\": 2, \"c\": 3, \"d\": 4}\r\n        right = left.copy() | {\"e\": 5}\r\n\r\n>       assert left.items() >= right.items()\r\nE       AssertionError: assert dict_items([('a', 1), ('b', 2), ('c', 3), ('d', 4)]) >= dict_items([('a', 1), ('b', 2), ('c', 3), ('d', 4), ('e', 5)])\r\nE        +  where dict_items([('a', 1), ('b', 2), ('c', 3), ('d', 4)]) = <built-in method items of dict object at 0x103a65bc0>()\r\nE        +    where <built-in method items of dict object at 0x103a65bc0> = {'a': 1, 'b': 2, 'c': 3, 'd': 4}.items\r\nE        +  and   dict_items([('a', 1), ('b', 2), ('c', 3), ('d', 4), ('e', 5)]) = <built-in method items of dict object at 0x103a65ec0>()\r\nE        +    where <built-in method items of dict object at 0x103a65ec0> = {'a': 1, 'b': 2, 'c': 3, 'd': 4, ...}.items\r\n```\r\n\r\nIt would be nice to have a dedicated comparison for this that shows only the difference, similar to `dict` comparison:\r\n\r\n```python\r\n    def test_repr():\r\n        left = {\"a\": 1, \"b\": 2, \"c\": 3, \"d\": 4}\r\n        right = left.copy() | {\"e\": 5}\r\n\r\n>       assert left == right\r\nE       AssertionError: assert {'a': 1, 'b':...c': 3, 'd': 4} == {'a': 1, 'b':..., 'd': 4, ...}\r\nE\r\nE         Omitting 4 identical items, use -vv to show\r\nE         Right contains 1 more item:\r\nE         {'e': 5}\r\nE         Use -v to get more diff\r\n```\r\n\r\n#### Describe the solution you'd like\r\n\r\nCurrently, I have a naive implementation for such case that utilizes `pytest_assertrepr_compare` hook:\r\n\r\n```python\r\ndef pytest_assertrepr_compare(\r\n    config: Config,\r\n    op: str,\r\n    left: object,\r\n    right: object,\r\n) -> list[str] | None:\r\n    if (\r\n        isinstance(left, ItemsView)\r\n        and isinstance(right, ItemsView)\r\n        and\r\n        # Naive implementation for superset comparison only. XXX: Support other\r\n        # comparisons?\r\n        op == \">=\"\r\n    ):\r\n        missing: list[str] = []\r\n        differing: list[str] = []\r\n\r\n        left_dict = dict(left)\r\n        for k, v in right:\r\n            # XXX: Shouldn't `k` and `v` go through `pytest_assertrepr_compare` as well?\r\n            if k not in left_dict:\r\n                missing.append(f\"  {k!r}: {v!r}\")\r\n            elif left_dict[k] != v:\r\n                differing.append(f\"  {k!r}: {left_dict[k]!r} != {v!r}\")\r\n        assert missing or differing  # Otherwise, why are we even here?\r\n\r\n        # XXX: Better header?\r\n        output = [\"left dict_items(...) is not a superset of right dict_items(...)\"]\r\n        if missing:\r\n            output.append(\"Missing:\")\r\n            output.extend(missing)\r\n        if differing:\r\n            output.append(\"Differing:\")\r\n            output.extend(differing)\r\n\r\n        return output\r\n\r\n    return None\r\n```\r\n\r\nWith this hook in place, the output looks like this:\r\n\r\n```python\r\n    def test_repr():\r\n        left = {\"a\": 1, \"b\": 2, \"c\": 3, \"d\": 4}\r\n        right = left.copy() | {\"e\": 5}\r\n\r\n>       assert left.items() >= right.items()\r\nE       AssertionError: assert left dict_items(...) is not a superset of right dict_items(...)\r\nE         Missing:\r\nE           'e': 5\r\n```\r\n\r\nand for a mismatch:\r\n\r\n```python\r\n    def test_repr():\r\n        left = {\"a\": 1, \"b\": 2, \"c\": 3, \"d\": 4}\r\n        right = left.copy() | {\"a\": 12}\r\n\r\n>       assert left.items() >= right.items()\r\nE       AssertionError: assert left dict_items(...) is not a superset of right dict_items(...)\r\nE         Differing:\r\nE           'a': 1 != 12\r\n```\r\n\r\n<!-- Provide examples of real-world use cases that this would enable and how it solves the problem described above. -->\r\n\r\n#### Alternative Solutions\r\n\r\nI think it's possible to introduce rich comparison with third-party plugins that implement the hook similar to aforementioned or we can introduce some unittest-style `assertDictIsSubset` that handles reporting, but to be honest I'm leaning towards thinking that first-party support via `assertrepr` for this would be best.\r\n\r\n#### Additional context\r\n\u2014\r\n",
+  "gold": [
+   "src/_pytest/assertion/_guards.py"
+  ],
+  "screen": "wrong"
+ },
+ {
+  "id": "pytest-14700",
+  "repo": "https://github.com/pytest-dev/pytest.git",
+  "ref": "d776e8d72707e223330cc6c48f52a47765fac721",
+  "issue": 14700,
+  "pr": 14702,
+  "merged_at": "2026-07-21",
+  "names_file": false,
+  "title": "`line is not None` assertion in reports.py failing in `jaraco.test`, since pytest 8.4, on Python 3.12",
+  "body": "<!--\nThanks for submitting an issue!\n\nQuick check-list while reporting bugs:\n-->\n\n- [x] a detailed description of the bug or problem you are having\n- [x] output of `pip list` from the virtual environment you are using\n- [x] pytest and operating system versions\n- [ ] minimal example if possible\n\nWhen running the test suite of `jaraco.test` 5.7.0 from sdist (or git, but after removing `.git` directory) on Python 3.12.13, I'm hitting the following pytest assertion:\n\n```pytb\n$ pytest -vv jaraco/test/git.py \n========================================================= test session starts =========================================================\nplatform linux -- Python 3.12.13, pytest-9.2.0.dev48+gefc013416, pluggy-1.6.0 -- /tmp/jaraco.test/.venv/bin/python3\ncachedir: .pytest_cache\nrootdir: /tmp/jaraco.test\nconfigfile: pytest.ini\nplugins: jaraco.test-5.7.0, pytest_freezer-0.4.9\ncollected 2 items                                                                                                                     \n\njaraco/test/git.py::jaraco.test.git.ensure_checkout \nINTERNALERROR> Traceback (most recent call last):\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/_pytest/main.py\", line 330, in wrap_session\nINTERNALERROR>     session.exitstatus = doit(config, session) or 0\nINTERNALERROR>                          ^^^^^^^^^^^^^^^^^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/_pytest/main.py\", line 384, in _main\nINTERNALERROR>     config.hook.pytest_runtestloop(session=session)\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_hooks.py\", line 512, in __call__\nINTERNALERROR>     return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)\nINTERNALERROR>            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_manager.py\", line 120, in _hookexec\nINTERNALERROR>     return self._inner_hookexec(hook_name, methods, kwargs, firstresult)\nINTERNALERROR>            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 167, in _multicall\nINTERNALERROR>     raise exception\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 139, in _multicall\nINTERNALERROR>     teardown.throw(exception)\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/_pytest/logging.py\", line 816, in pytest_runtestloop\nINTERNALERROR>     return (yield)  # Run all the tests.\nINTERNALERROR>             ^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 139, in _multicall\nINTERNALERROR>     teardown.throw(exception)\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/_pytest/terminal.py\", line 708, in pytest_runtestloop\nINTERNALERROR>     result = yield\nINTERNALERROR>              ^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 121, in _multicall\nINTERNALERROR>     res = hook_impl.function(*args)\nINTERNALERROR>           ^^^^^^^^^^^^^^^^^^^^^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/_pytest/main.py\", line 408, in pytest_runtestloop\nINTERNALERROR>     item.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_hooks.py\", line 512, in __call__\nINTERNALERROR>     return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)\nINTERNALERROR>            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_manager.py\", line 120, in _hookexec\nINTERNALERROR>     return self._inner_hookexec(hook_name, methods, kwargs, firstresult)\nINTERNALERROR>            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 167, in _multicall\nINTERNALERROR>     raise exception\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 139, in _multicall\nINTERNALERROR>     teardown.throw(exception)\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/_pytest/warnings.py\", line 90, in pytest_runtest_protocol\nINTERNALERROR>     return (yield)\nINTERNALERROR>             ^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 139, in _multicall\nINTERNALERROR>     teardown.throw(exception)\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/_pytest/assertion/__init__.py\", line 205, in pytest_runtest_protocol\nINTERNALERROR>     return (yield)\nINTERNALERROR>             ^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 139, in _multicall\nINTERNALERROR>     teardown.throw(exception)\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/_pytest/unittest.py\", line 612, in pytest_runtest_protocol\nINTERNALERROR>     return (yield)\nINTERNALERROR>             ^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 139, in _multicall\nINTERNALERROR>     teardown.throw(exception)\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/_pytest/faulthandler.py\", line 102, in pytest_runtest_protocol\nINTERNALERROR>     return (yield)\nINTERNALERROR>             ^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/python3.12/site-packages/pluggy/_callers.py\", line 121, in _multicall\nINTERNALERROR>     res = hook_impl.function(*args)\nINTERNALERROR>           ^^^^^^^^^^^^^^^^^^^^^^^^^\nINTERNALERROR>   File \"/tmp/jaraco.test/.venv/lib/p",
+  "gold": [
+   "src/_pytest/doctest.py"
+  ],
+  "screen": "wrong"
+ },
+ {
+  "id": "pytest-15052",
+  "repo": "https://github.com/pytest-dev/pytest.git",
+  "ref": "99ab2acccff15f757260a1e1fbb0d2a47fc01041",
+  "issue": 15052,
+  "pr": 15053,
+  "merged_at": "2026-09-17",
+  "names_file": false,
+  "title": "fixtures: `--fixtures-per-test` has an off-by-one on item's lineno",
+  "body": "In the `--fixtures-per-test` output e.g. this part:\n\n```\n---- fixtures used by test_callspec2_renamed ----\n---- (testing/deprecated_test.py:357) ---\nmonkeypatch -- src/_pytest/monkeypatch.py:36\n    A convenient fixture for monkey-patching.\n```\n\nthe 357 should be 356.",
+  "gold": [
+   "src/_pytest/compat.py"
+  ],
+  "screen": "right"
+ },
+ {
+  "id": "seaborn-2419",
+  "repo": "https://github.com/mwaskom/seaborn.git",
+  "ref": "94621cef29f80282436d73e8d2c0aa76dab81273",
+  "issue": 2419,
+  "pr": 2848,
+  "merged_at": "2022-06-11",
+  "names_file": false,
+  "title": "pairplot fails with hue_order not containing all hue values in seaborn 0.11.1",
+  "body": "In seaborn < 0.11, one could plot only a subset of the values in the hue column, by passing a hue_order list containing only the desired values. Points with hue values not in the list were simply not plotted.\r\n\r\n```\r\niris = sns.load_dataset(\"iris\")`\r\n# The hue column contains three different species; here we want to plot two\r\nsns.pairplot(iris, hue=\"species\", hue_order=[\"setosa\", \"versicolor\"])\r\n```\r\n\r\nThis no longer works in 0.11.1. Passing a hue_order list that does not contain some of the values in the hue column raises a long, ugly error traceback. The first exception arises in seaborn/_core.py: \r\n\r\n```\r\nTypeError: ufunc 'isnan' not supported for the input types, and the inputs could not be safely coerced to any supported types according to the casting rule ''safe''\r\n```\r\n\r\nseaborn version: 0.11.1\r\nmatplotlib version: 3.3.2\r\nmatplotlib backends: MacOSX, Agg or jupyter notebook inline.",
+  "gold": [
+   "seaborn/_oldcore.py"
+  ],
+  "screen": "wrong"
+ },
+ {
+  "id": "seaborn-3179",
+  "repo": "https://github.com/mwaskom/seaborn.git",
+  "ref": "c8badb914bb8eaf5ec2578c0ecd434edb1234375",
+  "issue": 3179,
+  "pr": 3180,
+  "merged_at": "2022-12-10",
+  "names_file": false,
+  "title": "Overlapping labels in relplot with seaborn 0.12",
+  "body": "```\r\nimport seaborn as sns\r\n\r\nsns.set_context(\"paper\")\r\nsns.set_style(\"white\")\r\n\r\ndata = (sns.load_dataset('iris').set_index('species')*1e7).reset_index()\r\ng = sns.relplot(data=data, x='sepal_length', y='sepal_width', col='species', \r\n                col_wrap=2, height=2.5)\r\ng.set_titles(row_template=\"{row_name}\", col_template=\"SOMEWHATLONG-{col_name}\")\r\nfor axes in g.axes.flat:\r\n    axes.ticklabel_format(axis='both', style='scientific', scilimits=(0, 0))\r\n```\r\n\r\n\r\n```\r\nimport seaborn as sns\r\n\r\nsns.set_context(\"paper\")\r\nsns.set_style(\"white\")\r\n\r\ndata = (sns.load_dataset('iris').set_index('species')*1e7).reset_index()\r\ng = sns.relplot(data=data, x='sepal_length', y='sepal_width', col='species', \r\n                col_wrap=2, height=2.5, facet_kws=dict(sharex=False, sharey=False))\r\ng.set_titles(row_template=\"{row_name}\", col_template=\"SOMEWHATLONG-{col_name}\")\r\nfor axes in g.axes.flat:\r\n    axes.ticklabel_format(axis='both', style='scientific', scilimits=(0, 0))\r\n```\r\n\r\n\r\n\r\n## seaborn 11.2:\r\n\r\n![image](https://user-images.githubusercontent.com/3391614/206537961-35d4cb07-f052-43cf-90cf-c882d824330c.png)\r\n![image](https://user-images.githubusercontent.com/3391614/206537975-52349cfb-89dc-4b1e-b9d5-fa539a29ce8b.png)\r\n\r\n\r\n## seaborn 12.1:\r\n \r\n![image](https://user-images.githubusercontent.com/3391614/206538146-e10032d3-7aa7-4c57-a79e-971b883f90bc.png)\r\n![image](https://user-images.githubusercontent.com/3391614/206538221-37ef81ac-728a-40a0-8797-4d9737010f81.png)y\r\n\r\n",
+  "gold": [
+   "seaborn/relational.py"
+  ],
+  "screen": "wrong"
+ },
+ {
+  "id": "sphinx-12494",
+  "repo": "https://github.com/sphinx-doc/sphinx.git",
+  "ref": "57bf4dd9f7a19fb76f3f571c794e3e314a867712",
+  "issue": 12494,
+  "pr": 12495,
+  "merged_at": "2024-07-04",
+  "names_file": false,
+  "title": "Duplicate letter in genindex.html in translated html build",
+  "body": "### Describe the bug\r\n\r\nWhen using sphinx internationalisation feature and the html builder, the generated index page (genindex.html) sometimes has duplicated letter headers and summary.\r\n\r\nSee following screenshots:\r\n\r\n![2024-06-30-141813_483x127_scrot](https://github.com/sphinx-doc/sphinx/assets/23519418/a7eecf57-fa8f-4d68-be00-05d64d99913d)\r\n![2024-06-30-143930_443x400_scrot](https://github.com/sphinx-doc/sphinx/assets/23519418/3fbc7575-0da7-4ccb-a1d5-a9c45352a5a5)\r\n\r\nOnline example: <https://club1.fr/docs/en/genindex.html>\r\n\r\nEDIT: I just realized the index is in fact a lot more messed up than what I initially thought:\r\n![2024-06-30-152141_528x593_scrot](https://github.com/sphinx-doc/sphinx/assets/23519418/e5b39074-59cc-4c47-93d2-8116b3d0571d)\r\n\r\n\r\n### How to Reproduce\r\n\r\nI made a reproducer based on a stripped down version of our docs:\r\n\r\n```sh\r\ngit clone --depth=1 --branch=bug-i18n-genindex-duplicate-letter https://github.com/club-1/docs\r\ncd docs/\r\npython -m venv .venv\r\nsource .venv/bin/activate\r\npip install -r requirements.txt\r\nsphinx-build -M html . _build -Dlanguage=en\r\nopen _build/html/genindex.html\r\n```\r\n\r\n### Environment Information\r\n\r\n```text\r\nPlatform:              linux; (Linux-6.8.12-amd64-x86_64-with-glibc2.38)\r\nPython version:        3.11.9 (main, Apr 10 2024, 13:16:36) [GCC 13.2.0])\r\nPython implementation: CPython\r\nSphinx version:        7.4.0+/cdc0ce4\r\nDocutils version:      0.20.1\r\nJinja2 version:        3.1.4\r\nPygments version:      2.18.0\r\n```\r\n\r\n\r\n### Sphinx extensions\r\n\r\n```python\r\nNone\r\n```\r\n\r\n\r\n### Additional context\r\n\r\n_No response_",
+  "gold": [
+   "sphinx/domains/std/__init__.py",
+   "sphinx/transforms/i18n.py"
+  ],
+  "screen": "wrong"
+ }
+]

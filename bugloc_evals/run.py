@@ -17,8 +17,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def load_cases() -> list[dict]:
-    return json.loads((HERE / "cases.json").read_text())
+def load_cases(path: Path | None = None) -> list[dict]:
+    return json.loads((path or HERE / "cases.json").read_text())
 
 
 def score(files: list[str], gold: list[str]) -> dict:
@@ -45,6 +45,7 @@ def main() -> int:
     p.add_argument("--repeat", type=int, default=3)
     p.add_argument("--profile")
     p.add_argument("--case", action="append", help="case id; repeat the flag for several (default: all)")
+    p.add_argument("--cases", type=Path, help="cases file (default: cases.json next to this script)")
     p.add_argument("--workers", type=int, default=1, help="runs in parallel; keep at 1 for a local model")
     p.add_argument("--out", type=Path, help="results file to write (default: a dated file under results/)")
     a = p.parse_args()
@@ -54,7 +55,7 @@ def main() -> int:
     from evals.cases import checkout
     from spike_agent.config import active_profile
 
-    cases = load_cases()
+    cases = load_cases(a.cases)
     if a.case:
         if missing := set(a.case) - {c["id"] for c in cases}:
             raise SystemExit(f"No such case: {', '.join(sorted(missing))}")

@@ -17,18 +17,30 @@ gate:
 
 tickets: []   # written from the cases the baseline gets wrong; see the candidates below
 
-# Baseline of 5 Dec (30 cases x 3 on Haiku 5.5): 85 of 90 runs right, no errors, 29 of 30 cases right.
+# Baseline of 5 Dec on the harder set (42 cases x 3 on Haiku 5.5): 82 of 126 runs right, no
+# errors, 29 of 42 cases right. Held-back set (16 cases, never used by a ticket): 22 of 48.
+# A candidate becomes a ticket only when the user says so.
 candidates:
   - id: B1
     title: Rank the file that holds the fault above the file where the symptom shows
-    targets: [click-2899]
+    targets: [pytest-14683, rich-2740, sphinx-9686]
     evidence: >
-      click-2899 is wrong on all three repeats, the same way each time: the agent names
-      src/click/_termui_impl.py first and the right file, src/click/_compat.py, second.
-    status: not written up; needs your go-ahead before it becomes a ticket
-  - note: >
-      lark-1382 and requests-6027 are right on 2 of 3 repeats. One lark run returned a
-      stray quote character as its file, which points at answer parsing, not at search.
+      On all three repeats of each target the right file is in the agent's top three but not
+      first. The agent leads with the module the report talks about; the fix is in a module
+      that one calls.
+  - id: B2
+    title: Search past the first plausible file
+    targets: [click-2856, pylint-1234, pylint-3602, pytest-6997, pytest-14635]
+    evidence: >
+      On these cases the right file is in none of the three answers on any repeat. The agent
+      stops at the file that matches the report's wording and names it three runs out of three.
+  - id: B3
+    title: Reject an answer that is not a path in the repo and ask again
+    targets: []
+    evidence: >
+      Two baseline runs (click-2703, pydantic-13631) and two screening runs returned a fragment
+      of prose as the first file. It is intermittent, so no case can be named as a target; the
+      ticket passes if nothing regresses, and a unit test has to carry the proof.
 
 parked:
   - id: T1

@@ -1,14 +1,17 @@
 """Check every bug case by code, with no model.
 
-    uv run python -m bugloc_evals.verify
+    uv run python -m bugloc_evals.verify [CASES_FILE ...]
+
+With no argument it checks cases.json and heldout.json.
 
 For each case: its id is unique, it has issue text, and every answer file exists in the repo
 at the case's commit (the commit before the fix), so the agent could have found it."""
 import sys
+from pathlib import Path
 
 from evals.cases import checkout
 
-from .run import load_cases
+from .run import HERE, load_cases
 
 
 def problems(case: dict, repo) -> list[str]:
@@ -22,7 +25,8 @@ def problems(case: dict, repo) -> list[str]:
 
 
 def main() -> int:
-    cases, bad, seen = load_cases(), 0, set()
+    paths = [Path(a) for a in sys.argv[1:]] or [HERE / "cases.json", HERE / "heldout.json"]
+    cases, bad, seen = [c for path in paths if path.exists() for c in load_cases(path)], 0, set()
     for case in cases:
         try:
             repo = checkout(case)

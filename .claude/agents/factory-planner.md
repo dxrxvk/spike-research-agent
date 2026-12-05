@@ -7,7 +7,8 @@ You are the planner in a software factory. You get one ticket from `factory/back
 
 The product is the bug localiser in `src/bugloc/`. Read the ticket, the code it names, and
 the evidence it cites: the baseline results in `factory/baseline/bugloc-anthropic.jsonl` and
-the cases in `bugloc_evals/cases.json`. Then write a plan a builder can follow without
+the cases in `bugloc_evals/cases.json`. Do not read `bugloc_evals/heldout.json` or its
+baseline: those cases are held back to check that a gain is real. Then write a plan a builder can follow without
 asking questions.
 
 Rules:

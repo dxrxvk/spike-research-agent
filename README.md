@@ -191,6 +191,13 @@ text is the input, the commit before the fix is the repo state, and the files th
 are the answer. `run.py` runs the cases and scores them in plain code (`hit1`: the first file
 named is one the fix touched). `verify.py` checks every case without a model.
 
+- `cases.json`: the 42 cases the gate runs. They were chosen by screening 153 mined cases
+  once each: 18 the agent got wrong and 24 it got right, spread across twelve repos. None
+  names the answer file in its issue text.
+- `heldout.json`: 16 more cases (8 wrong, 8 right at screening) that no ticket uses. Run
+  them by hand with `--cases bugloc_evals/heldout.json` to check that a gain is real.
+- `pool/`: the mined pool, the screening run and the first, easier 30-case set.
+
 ```bash
 uv run python -m bugloc_evals.verify
 uv run python -m bugloc_evals.run --profile anthropic --repeat 3 --workers 3
@@ -214,7 +221,7 @@ ticket → plan → you approve → build (own worktree) → fast checks → rev
 | Build | `factory-builder` agent, in `.claude/worktrees/<ticket>` | minutes |
 | Fast checks | `factory/gate.py fast`: unit tests, eval cases still valid, no protected file in the diff | seconds |
 | Review | `factory-reviewer` agent, sees only the ticket and the diff | minutes |
-| Gate | `factory/gate.py gate`: every bug case with 3 repeats on Claude, against the saved baseline | minutes, under a dollar |
+| Gate | `factory/gate.py gate`: all 42 bug cases with 3 repeats on Claude, against the saved baseline | about 10 minutes, about $0.40 |
 
 In Claude Code, `/factory B1` runs the line and stops at the two approvals, and
 `/factory resume B1` carries on after a break. The gate stages are plain code and also run

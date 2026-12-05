@@ -1,0 +1,160 @@
+{
+ "click-3019": {
+  "first": "ssu-- and always passes `\" \"` to the input functio",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "click-2856": {
+  "first": "src/click/formatting.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "click-2705": {
+  "first": "src/click/utils.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "click-2606": {
+  "first": "src/click/_compat.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "click-2703": {
+  "first": "$key\"",
+  "note": [
+   "junk answer"
+  ],
+  "non_py_source_changed": []
+ },
+ "httpx-646": {
+  "first": "httpx/dispatch/connection.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "rich-2740": {
+  "first": "rich/live.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "seaborn-3211": {
+  "first": "seaborn/_core/subplots.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "seaborn-3179": {
+  "first": "seaborn/axisgrid.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "seaborn-2907": {
+  "first": "seaborn/_core/scales.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "seaborn-2419": {
+  "first": "seaborn/axisgrid.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "seaborn-2502": {
+  "first": "seaborn/_statistics.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "pylint-3602": {
+  "first": "pylint/pyreverse/diadefslib.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "pylint-8138": {
+  "first": "pylint/checkers/typecheck.py",
+  "note": [],
+  "non_py_source_changed": [
+   "pyproject.toml"
+  ]
+ },
+ "pylint-7545": {
+  "first": "pylint/checkers/variables.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "pylint-1234": {
+  "first": "pylint/checkers/typecheck.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "pytest-6997": {
+  "first": "src/_pytest/skipping.py",
+  "note": [],
+  "non_py_source_changed": [
+   "AUTHORS"
+  ]
+ },
+ "pytest-14635": {
+  "first": "src/_pytest/fixtures.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "pytest-14700": {
+  "first": "src/_pytest/reports.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "pytest-1139": {
+  "first": "src/_pytest/_code/code.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "pytest-14683": {
+  "first": "src/_pytest/doctest.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "pytest-12860": {
+  "first": "src/_pytest/assertion/util.py",
+  "note": [],
+  "non_py_source_changed": [
+   "AUTHORS"
+  ]
+ },
+ "pydantic-9545": {
+  "first": "pydantic-core/src/validators/definitions.rs",
+  "note": [
+   "ANSWER IS A FILE THE FIX TOUCHED"
+  ],
+  "non_py_source_changed": [
+   "pydantic-core/src/errors/types.rs",
+   "pydantic-core/src/serializers/extra.rs",
+   "pydantic-core/src/validators/definitions.rs"
+  ]
+ },
+ "sphinx-3099": {
+  "first": "sphinx/texinputs/sphinxlatexliterals.sty",
+  "note": [
+   "ANSWER IS A FILE THE FIX TOUCHED"
+  ],
+  "non_py_source_changed": [
+   "sphinx/texinputs/sphinxlatexliterals.sty"
+  ]
+ },
+ "sphinx-13370": {
+  "first": "sphinx/environment/__init__.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "sphinx-12494": {
+  "first": "sphinx/environment/adapters/indexentries.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "sphinx-9686": {
+  "first": "sphinx/ext/mathjax.py",
+  "note": [],
+  "non_py_source_changed": []
+ },
+ "sphinx-11474": {
+  "first": "sphinx/environment/collectors/toctree.py",
+  "note": [],
+  "non_py_source_changed": []
+ }
+}

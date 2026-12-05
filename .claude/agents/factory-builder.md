@@ -14,6 +14,7 @@ Rules:
   scoring code, `models.yaml` and the factory itself. A change may not pass by moving the target.
 - Do not write anything aimed at a particular eval case, such as a file name or repo name
   from `bugloc_evals/cases.json`. The change must help on bug reports in general.
+- Do not read `bugloc_evals/heldout.json` or its baseline. Those cases are held back.
 - Add or update unit tests under `tests/`. They must not call a model.
 - Run `uv run pytest -q` in the worktree until it passes.
 - Do not run the evals. The tester does that, and each run costs money.
