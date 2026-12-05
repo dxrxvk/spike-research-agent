@@ -7,6 +7,71 @@
    "at": "2026-12-05 17:30:40",
    "approved_by": "user",
    "plan": "factory/runs/B1/plan.md"
+  },
+  {
+   "stage": "build",
+   "passed": true,
+   "at": "2026-12-05 17:32:25",
+   "commit": "06c8b23",
+   "branch": "ticket-B1"
+  },
+  {
+   "stage": "fast",
+   "passed": true,
+   "at": "2026-12-05 17:32:32",
+   "protected_hits": [],
+   "log": "factory/runs/B1/logs/fast-173230.log"
+  },
+  {
+   "stage": "review",
+   "passed": true,
+   "at": "2026-12-05 17:34:24",
+   "verdict": "APPROVE",
+   "review": "factory/runs/B1/review.md"
+  },
+  {
+   "stage": "gate",
+   "passed": false,
+   "at": "2026-12-05 17:46:04",
+   "baseline": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6507936507936508,
+    "steady_cases": 35,
+    "cases": 42,
+    "tokens": 3604011,
+    "mean_seconds": 14.494444444444444
+   },
+   "new": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6746031746031746,
+    "steady_cases": 39,
+    "cases": 42,
+    "tokens": 4064278,
+    "mean_seconds": 16.48174603174603
+   },
+   "targets": [
+    "pytest-14683",
+    "rich-2740",
+    "sphinx-9686"
+   ],
+   "changed": [
+    "seaborn-2502: right -> wrong (2 of 3 to 1 of 3)"
+   ],
+   "reasons": [
+    "target pytest-14683 is still wrong (0 of 3)",
+    "target rich-2740 is still wrong (0 of 3)",
+    "target sphinx-9686 is still wrong (1 of 3)"
+   ],
+   "results": "factory/runs/B1/gate-20261205-173424.jsonl",
+   "log": "factory/runs/B1/logs/gate-20261205-173424.log"
+  },
+  {
+   "stage": "closed",
+   "passed": false,
+   "at": "2026-12-05 21:02:16",
+   "reason": "gate failed: no target turned right; closed by the user without a retry"
   }
  ]
 }

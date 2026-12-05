@@ -16,18 +16,21 @@ gate:
   price_per_mtok: 0.10   # Haiku 5.5 input price, for the cost line in the score table
 
 tickets:
-  - id: B1
-    title: Rank the file that holds the fault above the file where the symptom shows
-    targets: [pytest-14683, rich-2740, sphinx-9686]
+  - id: B3
+    title: Reject an answer that is not a path in the repo and ask again
+    targets: []
     change: >
-      In src/bugloc/agent.py, make the agent decide, before it answers, which of its candidate
-      files produces the faulty behaviour and which only passes it along, and rank the one
-      that produces it first. No change to how it searches.
+      In src/bugloc/agent.py, check each file the agent names against the repo in plain code.
+      Drop names that are not files in the repo. If the first name is not a file, ask the
+      agent once more for a valid path. No change to the prompt's search or ranking rules.
     evidence: >
-      On all three repeats of each target the right file is in the agent's top three but not
-      first. The agent leads with the module the report talks about; the fix is in a module
-      that one calls.
-    expect: The three targets turn right. No case that is right in the baseline turns wrong.
+      Baseline runs click-2703 #1 and pydantic-13631 #2 returned '$key' and 'True', 'False' as
+      files, and two screening runs returned prose fragments. Other repeats of the same cases
+      name the right file, so the search worked and the answer was garbled when written out.
+      About 4 runs in 280.
+    expect: >
+      No named target, because the fault is intermittent. The gate must show no regression,
+      and unit tests must show that a junk answer is caught and recovered from.
 
 # Baseline of 5 Dec on the harder set (42 cases x 3 on Haiku 5.5): 82 of 126 runs right, no
 # errors, 29 of 42 cases right. Held-back set (16 cases, never used by a ticket): 22 of 48.
@@ -39,13 +42,17 @@ candidates:
     evidence: >
       On these cases the right file is in none of the three answers on any repeat. The agent
       stops at the file that matches the report's wording and names it three runs out of three.
-  - id: B3
-    title: Reject an answer that is not a path in the repo and ask again
-    targets: []
-    evidence: >
-      Two baseline runs (click-2703, pydantic-13631) and two screening runs returned a fragment
-      of prose as the first file. It is intermittent, so no case can be named as a target; the
-      ticket passes if nothing regresses, and a unit test has to carry the proof.
+
+closed:
+  - id: B1
+    title: Rank the file that holds the fault above the file where the symptom shows
+    branch: ticket-B1
+    record: factory/runs/B1/
+    outcome: >
+      Failed the gate on 5 Dec and was closed without using its retry. None of the three
+      targets turned right (0, 0 and 1 of 3). The traces show the agent did apply the new
+      step, but it judged the report's module to be the origin, or read the right file and
+      found no wrong line. Overall score went from 82 to 84 of 126 with no solid case lost.
 
 parked:
   - id: T1
