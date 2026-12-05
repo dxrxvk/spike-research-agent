@@ -1,0 +1,61 @@
+{
+ "ticket": "B3",
+ "stages": [
+  {
+   "stage": "build",
+   "passed": true,
+   "at": "2026-12-05 21:50:54",
+   "commit": "615230e",
+   "branch": "ticket-B3"
+  },
+  {
+   "stage": "fast",
+   "passed": true,
+   "at": "2026-12-05 21:51:02",
+   "protected_hits": [],
+   "log": "factory/runs/B3/logs/fast-215058.log"
+  },
+  {
+   "stage": "review",
+   "passed": true,
+   "at": "2026-12-05 21:53:20",
+   "verdict": "APPROVE",
+   "review": "factory/runs/B3/review.md"
+  },
+  {
+   "stage": "gate",
+   "passed": true,
+   "at": "2026-12-05 22:03:59",
+   "baseline": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6507936507936508,
+    "steady_cases": 35,
+    "cases": 42,
+    "tokens": 3604011,
+    "mean_seconds": 14.494444444444444
+   },
+   "new": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6825396825396826,
+    "steady_cases": 39,
+    "cases": 42,
+    "tokens": 3623657,
+    "mean_seconds": 14.983333333333334
+   },
+   "targets": [],
+   "changed": [],
+   "reasons": [],
+   "results": "factory/runs/B3/gate-20261205-215321.jsonl",
+   "log": "factory/runs/B3/logs/gate-20261205-215321.log"
+  },
+  {
+   "stage": "merge",
+   "passed": true,
+   "at": "2026-12-05 22:25:12",
+   "merge_commit": "efbdbc7",
+   "baseline": "factory/baseline/bugloc-anthropic.jsonl"
+  }
+ ]
+}

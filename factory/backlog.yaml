@@ -15,27 +15,18 @@ gate:
   band: 0.03   # two baseline cases are right on 2 of 3 repeats, so a run or two can move by chance
   price_per_mtok: 0.10   # Haiku 5.5 input price, for the cost line in the score table
 
-tickets:
-  - id: B3
-    title: Reject an answer that is not a path in the repo and ask again
-    targets: []
-    change: >
-      In src/bugloc/agent.py, check each file the agent names against the repo in plain code.
-      Drop names that are not files in the repo. If the first name is not a file, ask the
-      agent once more for a valid path. No change to the prompt's search or ranking rules.
-    evidence: >
-      Baseline runs click-2703 #1 and pydantic-13631 #2 returned '$key' and 'True', 'False' as
-      files, and two screening runs returned prose fragments. Other repeats of the same cases
-      name the right file, so the search worked and the answer was garbled when written out.
-      About 4 runs in 280.
-    expect: >
-      No named target, because the fault is intermittent. The gate must show no regression,
-      and unit tests must show that a junk answer is caught and recovered from.
+tickets: []
 
-# Baseline of 5 Dec on the harder set (42 cases x 3 on Haiku 5.5): 82 of 126 runs right, no
-# errors, 29 of 42 cases right. Held-back set (16 cases, never used by a ticket): 22 of 48.
+# Baseline after B3 merged on 5 Dec (42 cases x 3 on Haiku 5.5): 86 of 126 runs right, no
+# errors. The first baseline on this set (82 of 126) is kept as bugloc-anthropic-before-B3.jsonl. Held-back set (16 cases, never used by a ticket): 22 of 48.
 # A candidate becomes a ticket only when the user says so.
 candidates:
+  - id: B4
+    title: Stop norm() stripping the leading dot from paths in dot-leading folders
+    targets: []
+    evidence: >
+      From the B3 review: a real file such as .github/scripts/release.py is turned into
+      github/scripts/release.py, fails the new check and costs a wasted second run.
   - id: B2
     title: Search past the first plausible file
     targets: [click-2856, pylint-1234, pylint-3602, pytest-6997, pytest-14635]
@@ -44,6 +35,15 @@ candidates:
       stops at the file that matches the report's wording and names it three runs out of three.
 
 closed:
+  - id: B3
+    title: Reject an answer that is not a path in the repo and ask again
+    branch: ticket-B3
+    record: factory/runs/B3/
+    outcome: >
+      Passed the gate and merged on 5 Dec. 86 of 126 runs right against 82, no errors, no case
+      changed status. The second ask fired once (click-3019) and recovered a correct answer.
+      The reviewer's six minor findings are in the run record; the main one is that files in
+      dot-leading folders are wrongly rejected because norm() strips leading dots.
   - id: B1
     title: Rank the file that holds the fault above the file where the symptom shows
     branch: ticket-B1
