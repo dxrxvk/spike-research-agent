@@ -250,7 +250,8 @@ passes the gate when:
 
 The paths in `factory/protected.txt` (eval cases, runners, scoring, `models.yaml`, the factory
 itself) are off limits to a ticket. A failed stage goes back to the builder once; a second
-failure stops the line. The pull request carries the gate's results as the new baseline. Records of
+failure stops the line. The pull request carries the gate's results as the new baseline when
+they score at least as high as the current one; the baseline never moves down. Records of
 each ticket are kept in `factory/runs/<ticket>/`.
 
 `factory/runs/T1/` is the record of the first ticket, which went through the line against the

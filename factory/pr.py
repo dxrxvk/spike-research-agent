@@ -4,7 +4,7 @@
 
 Reads the ticket from factory/backlog.yaml and, from factory/runs/<ticket>/, the approved plan,
 the gate entry in status.json and the review. Writes factory/runs/<ticket>/pr.md and prints
-the title on the first line of output. The line manager passes that file to `gh pr create`.
+the title on the first line of output and `baseline: replace` or `baseline: keep` on the second. The line manager passes that file to `gh pr create`.
 """
 import argparse
 import json
@@ -35,6 +35,13 @@ def section(markdown: str, heading: str) -> str:
 def last_stage(status: dict, name: str) -> dict | None:
     stages = [s for s in status.get("stages", []) if s.get("stage") == name]
     return stages[-1] if stages else None
+
+
+def baseline_moves(gate: dict) -> bool:
+    """A passing run becomes the baseline only when it scores at least as high as the current
+    one. A run that passes inside the allowance but scores lower leaves the bar where it is,
+    so a string of tickets cannot walk the baseline down."""
+    return gate["new"]["score"] >= gate["baseline"]["score"] - 1e-9
 
 
 def one_line(text: str | None) -> str:
@@ -82,7 +89,10 @@ def render(ticket: dict, status: dict, plan: str, review: str, gate_cfg: dict,
         out += [findings, ""] if findings else []
     out += ["## What merging does", "",
             "- Adds the code change and its unit tests.",
-            "- Makes this gate run the new baseline in `factory/baseline/`; the previous one is kept beside it.",
+            ("- Makes this gate run the new baseline in `factory/baseline/`; the previous one is kept beside it."
+             if baseline_moves(gate) else
+             f"- Leaves the baseline as it is. This run scored {gate['new']['score']:.0%} against "
+             f"{gate['baseline']['score']:.0%}, inside the allowance, and the higher bar is kept."),
             f"- Adds the run record in `factory/runs/{ticket['id']}/` (plan, review, gate results, status).", "",
             f"Traces of the gate run are in LangSmith under the tag `ticket:{ticket['id']}`.", "", FOOTER]
     return f"{ticket['id']}: {ticket['title']}", "\n".join(out) + "\n"
@@ -108,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
                          read("review.md"), gate_cfg, held)
     (run / "pr.md").write_text(body)
     print(title)
+    print("baseline: replace" if baseline_moves(last_stage(json.loads(read("status.json")), "gate")) else "baseline: keep")
     print(f"description written to {(run / 'pr.md').relative_to(ROOT)}", file=sys.stderr)
     return 0
 
