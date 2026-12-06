@@ -1,4 +1,4 @@
-"""Shared helper for the tool-using nodes (map_repo, read_check, later red_team)."""
+"""The read-only agent harness: repo tools, a tool-call limit, a structured answer and one retry."""
 
 import sys
 import time

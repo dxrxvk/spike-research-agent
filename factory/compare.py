@@ -3,7 +3,7 @@
     uv run python -m factory.compare BASELINE NEW --metric hit1 [--target CASE] [--band 0.05]
 
 A results file is JSON lines, one run per line. `--metric` names a true/false field
-(`hit1` for the bug trial, `call_match` for the spike evals); its score is the share of
+(`hit1` for the bug localiser); its score is the share of
 runs where it is true. A run counts as errored when its `error` field is non-empty.
 
 A case counts as right when more than half of its repeats are true on the metric.

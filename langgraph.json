@@ -1,5 +1,0 @@
-{
-  "dependencies": ["."],
-  "graphs": {"spike": "./src/spike_agent/graph.py:graph"},
-  "env": ".env"
-}

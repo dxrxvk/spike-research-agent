@@ -14,7 +14,7 @@ def main() -> int:
     run.add_argument("--profile", help="models.yaml profile (default: its `profile:` line)")
     a = p.parse_args()
     if a.profile:
-        os.environ["SPIKE_PROFILE"] = a.profile
+        os.environ["BUGLOC_PROFILE"] = a.profile
     if not a.repo.is_dir():
         raise SystemExit(f"{a.repo} is not a directory")
 

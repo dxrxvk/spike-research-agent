@@ -1,57 +1,18 @@
-# Pinned model per node. Change here, not in code.
-# `profile` picks the active set; override per run with SPIKE_PROFILE=anthropic.
-# Each node sets provider, model and effort (low | medium | high).
+# Pinned model for the bug localiser. Change here, not in code.
+# `profile` picks the active set; override per run with --profile or BUGLOC_PROFILE=anthropic.
+# Each entry sets provider, model and effort (low | medium | high).
 # Anthropic prices per 1M tokens (in/out): Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50.
-# Ollama: one model for every node, so it stays loaded instead of swapping.
 profile: ollama
-
-# Optional graph steps, all plain code (no model). Off until the evals show they help.
-# Override for one run with SPIKE_FEATURES="grounding,docs" (or "" for none).
-features:
-  grounding: false   # symbol index + notes on what each claim names (index_repo, ground_claims)
-  docs: false        # collect the doc sections that bear on the idea (collect_docs)
 
 profiles:
   anthropic:
-    map_repo:        {provider: anthropic, model: claude-haiku-5-5,  effort: medium}
-    extract_claims:  {provider: anthropic, model: claude-sonnet-5-5, effort: high}
-    plan_checks:     {provider: anthropic, model: claude-sonnet-5-5, effort: medium}
-    read_check:      {provider: anthropic, model: claude-haiku-5-5,  effort: medium}
-    spike:           {provider: anthropic, model: claude-sonnet-5-5, effort: high}     # week 2
-    red_team:        {provider: anthropic, model: claude-sonnet-5-5, effort: high}     # week 2
-    verdict:         {provider: anthropic, model: claude-haiku-5-5,  effort: medium}
-    locate:          {provider: anthropic, model: claude-haiku-5-5,  effort: medium}   # bug localiser
-    judge:           {provider: anthropic, model: claude-sonnet-5-5, effort: medium}   # eval gap_quality scorer
+    locate:          {provider: anthropic, model: claude-haiku-5-5,  effort: medium}
 
   ollama:
-    map_repo:        {provider: ollama, model: gpt-oss:20b, effort: medium}
-    extract_claims:  {provider: ollama, model: gpt-oss:20b, effort: high}
-    plan_checks:     {provider: ollama, model: gpt-oss:20b, effort: medium}
-    read_check:      {provider: ollama, model: gpt-oss:20b, effort: medium}
-    spike:           {provider: ollama, model: gpt-oss:20b, effort: high}
-    red_team:        {provider: ollama, model: gpt-oss:20b, effort: high}
-    verdict:         {provider: ollama, model: gpt-oss:20b, effort: medium}
     locate:          {provider: ollama, model: gpt-oss:20b, effort: medium}
-    judge:           {provider: ollama, model: gpt-oss:20b, effort: medium}
 
   ollama-qwen32:
-    map_repo:        {provider: ollama, model: qwen3:32b, effort: medium}
-    extract_claims:  {provider: ollama, model: qwen3:32b, effort: high}
-    plan_checks:     {provider: ollama, model: qwen3:32b, effort: medium}
-    read_check:      {provider: ollama, model: qwen3:32b, effort: medium}
-    spike:           {provider: ollama, model: qwen3:32b, effort: high}
-    red_team:        {provider: ollama, model: qwen3:32b, effort: high}
-    verdict:         {provider: ollama, model: qwen3:32b, effort: medium}
     locate:          {provider: ollama, model: qwen3:32b, effort: medium}
-    judge:           {provider: ollama, model: qwen3:32b, effort: medium}
 
   ollama-gemma31:
-    map_repo:        {provider: ollama, model: gemma4:31b, effort: medium}
-    extract_claims:  {provider: ollama, model: gemma4:31b, effort: high}
-    plan_checks:     {provider: ollama, model: gemma4:31b, effort: medium}
-    read_check:      {provider: ollama, model: gemma4:31b, effort: medium}
-    spike:           {provider: ollama, model: gemma4:31b, effort: high}
-    red_team:        {provider: ollama, model: gemma4:31b, effort: high}
-    verdict:         {provider: ollama, model: gemma4:31b, effort: medium}
     locate:          {provider: ollama, model: gemma4:31b, effort: medium}
-    judge:           {provider: ollama, model: gemma4:31b, effort: medium}

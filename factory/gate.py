@@ -28,7 +28,7 @@ from . import compare
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / "factory"
-SHARED = (".spike", ".env")  # cached eval repos and settings, linked into the worktree
+SHARED = (".bugloc", ".env")  # cached eval repos and settings, linked into the worktree
 
 
 def backlog() -> dict:
@@ -103,7 +103,6 @@ def fast(ticket_id: str, worktree: Path, base: str) -> bool:
     ok = not hits
     ok = ok and step("unit tests", ["uv", "run", "pytest", "-q"], worktree, log)
     ok = ok and step("bug cases", ["uv", "run", "python", "-m", "bugloc_evals.verify"], worktree, log)
-    ok = ok and step("spike eval labels", ["uv", "run", "python", "-m", "evals.verify"], worktree, log)
     record(ticket_id, "fast", ok, protected_hits=hits, log=str(log.relative_to(ROOT)))
     return ok
 

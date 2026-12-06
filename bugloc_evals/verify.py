@@ -9,8 +9,7 @@ at the case's commit (the commit before the fix), so the agent could have found 
 import sys
 from pathlib import Path
 
-from evals.cases import checkout
-
+from .repos import checkout
 from .run import HERE, load_cases
 
 

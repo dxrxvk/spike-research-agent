@@ -1,10 +1,7 @@
 .venv/
 __pycache__/
 .env
-.spike
-*.sqlite
-.langgraph_api/
-evals/results/
+.bugloc
 .claude/worktrees/
 .claude/settings.local.json
 factory/runs/*/logs/

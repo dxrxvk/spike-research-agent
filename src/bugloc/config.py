@@ -1,3 +1,4 @@
+"""Model profiles from models.yaml, and whether runs are traced to LangSmith."""
 import os
 from functools import cache
 from pathlib import Path
@@ -12,11 +13,8 @@ load_dotenv(ROOT / ".env")
 
 MAX_TOKENS = 16000
 # Ollama's default window is too small to read a repo. Past this, Ollama silently drops the
-# oldest part of the prompt (system prompt first), so agents.py warns when a call gets close.
+# oldest part of the prompt (system prompt first), so harness.py warns when a call gets close.
 OLLAMA_CONTEXT = 65536
-
-
-FEATURES = {"grounding", "docs"}  # optional graph steps; see models.yaml `features:`
 
 
 @cache
@@ -24,29 +22,8 @@ def _config() -> dict:
     return yaml.safe_load((ROOT / "models.yaml").read_text())
 
 
-def features() -> dict[str, str | bool]:
-    """Which optional steps are on. models.yaml `features:` sets the defaults;
-    SPIKE_FEATURES="grounding,docs" replaces them for one run ("" switches all off)."""
-    env = os.environ.get("SPIKE_FEATURES")
-    if env is None:
-        chosen = dict(_config().get("features") or {})
-    else:
-        chosen = {}
-        for item in filter(None, (s.strip() for s in env.split(","))):
-            name, _, value = item.partition("=")
-            chosen[name] = value or True
-    unknown = set(chosen) - FEATURES
-    if unknown:
-        raise ValueError(f"Unknown feature(s) {sorted(unknown)}; known: {sorted(FEATURES)}")
-    return {k: v for k, v in chosen.items() if v not in (False, None, "off", "false")}
-
-
-def feature(name: str) -> str | bool:
-    return features().get(name, False)
-
-
 def active_profile() -> str:
-    return os.environ.get("SPIKE_PROFILE") or _config()["profile"]
+    return os.environ.get("BUGLOC_PROFILE") or _config()["profile"]
 
 
 def _langsmith_env(name: str) -> str | None:
@@ -67,19 +44,6 @@ def tracing_notice() -> str | None:
         return None
     return (f"tracing to LangSmith project {_langsmith_env('PROJECT') or 'default'!r} "
             "(prompts and code excerpts are uploaded; set LANGSMITH_TRACING=false to stop)")
-
-
-def run_config(thread_id: str, name: str = "spike", tags: tuple[str, ...] = (), **metadata) -> dict:
-    """Config for one graph run: its thread id, plus the name, tags and metadata shown on
-    the LangSmith trace so runs can be filtered by profile, feature or eval case.
-    The extra keys do nothing when tracing is off."""
-    profile, on = active_profile(), sorted(features())
-    return {
-        "configurable": {"thread_id": thread_id},
-        "run_name": name,
-        "tags": [f"profile:{profile}", *(f"feature:{f}" for f in on), *tags],
-        "metadata": {"profile": profile, "features": on, **metadata},
-    }
 
 
 @cache

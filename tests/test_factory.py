@@ -125,15 +125,15 @@ def test_model_paths_are_normalised():
 
 
 def test_protected_paths():
-    patterns = ["evals/score.py", "evals/patches/", "factory/"]
-    changed = ["src/spike_agent/agents.py", "evals/score.py", "evals/patches/a.diff",
-               "factory/gate.py", "evals/score.pyc", "tests/test_core.py"]
-    assert protected_hits(changed, patterns) == ["evals/score.py", "evals/patches/a.diff", "factory/gate.py"]
+    patterns = ["models.yaml", "bugloc_evals/", "factory/"]
+    changed = ["src/bugloc/harness.py", "models.yaml", "bugloc_evals/pool/pool.json",
+               "factory/gate.py", "models.yaml.bak", "tests/test_bugloc.py"]
+    assert protected_hits(changed, patterns) == ["models.yaml", "bugloc_evals/pool/pool.json", "factory/gate.py"]
 
 
 def test_protected_file_lists_the_targets_a_builder_could_move():
     patterns = protected_patterns()
-    for path in ("bugloc_evals/", "factory/", "models.yaml", "src/spike_agent/nodes/verdict.py", "evals/score.py"):
+    for path in ("bugloc_evals/", "factory/", ".claude/agents/", ".claude/skills/factory/", "models.yaml"):
         assert path in patterns
 
 

@@ -1,4 +1,4 @@
-"""Read-only repo tools, confined to one checkout. No write or exec tools in week 1."""
+"""Read-only repo tools, confined to one checkout. There are no write or exec tools."""
 
 import re
 from pathlib import Path

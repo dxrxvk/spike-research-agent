@@ -15,7 +15,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from evals.cases import _source
+from .repos import source
 
 REPOS = ["pallets/click", "encode/httpx", "Textualize/rich", "lark-parser/lark", "psf/requests",
          "mwaskom/seaborn", "pylint-dev/pylint", "prometheus/client_python",
@@ -41,7 +41,7 @@ def named(text: str, gold: list[str]) -> bool:
 
 
 def mine(repo: str, want: int, max_files: int, skip_named: bool, skip_ids: set[str]) -> list[dict]:
-    mirror = _source(f"https://github.com/{repo}.git")
+    mirror = source(f"https://github.com/{repo}.git")
     found, seen = [], set()
     for page in range(1, 6):
         query = f"search/issues?q=repo:{repo}+is:pr+is:merged+fix+in:title&sort=created&order=desc&per_page=50&page={page}"

@@ -1,35 +1,11 @@
-# Spike agent
+# Software factory demo
 
-Give it an idea and a codebase. It reads the code and returns a verdict of **go**, **no-go** or **needs-first**, with the file and line behind each reason.
+Two things live here:
 
-It is a [LangGraph](https://langchain-ai.github.io/langgraph/) pipeline that only reads the repo. Nothing in the target repo is written or executed.
-
-## How it works
-
-```
-intake → map_repo → extract_claims → plan_checks → approve_plan → read_check (one per claim) → merge_evidence → verdict
-```
-
-| Step | What it does | Model call |
-|---|---|---|
-| `intake` | Checks the repo is a git checkout and pins the run to its current commit | No |
-| `map_repo` | An agent with read tools maps the files, models and routes the idea touches | Yes |
-| `extract_claims` | Turns the idea into 3 to 6 claims that reading code can settle. Claims about running tests are dropped, and one claim is always critical | Yes |
-| `plan_checks` | Writes a plan for checking each claim | Yes |
-| `approve_plan` | Pauses and shows you every planned check before anything runs | No |
-| `read_check` | One read-only agent per claim, in parallel, returns proof and a result | Yes |
-| `merge_evidence` | Combines results; disagreeing results for one claim become unclear | No |
-| `verdict` | Applies a fixed rule for the call, then a model writes up reasons and gaps | Rule + write-up |
-
-`map_repo`, `extract_claims`, `plan_checks` and each `read_check` are retried once if the model returns something unusable. One bad reply in the opening steps would end the run, and one crashed check is enough to turn a go into needs-first.
-
-Each check writes its proof, then a one-sentence conclusion, then a label. When the label and the conclusion disagree, the conclusion decides and the evidence is flagged.
-
-The call itself is a rule in `nodes/verdict.py`, so a persuasive write-up cannot change it:
-
-- any critical claim fails → **no-go**
-- any other claim fails or is unclear → **needs-first**
-- otherwise → **go**
+- **A bug localiser.** Give it a bug report and a repo, and it names the file and function
+  that most likely need to change. It only reads the repo.
+- **A factory.** A staged line that changes the bug localiser one ticket at a time: a ticket
+  goes in and a pull request comes out, and only if the change passes a gate on the evals.
 
 ## Setup
 
@@ -40,49 +16,41 @@ uv sync
 cp .env.example .env   # only needed for the anthropic profile or LangSmith tracing (off by default)
 ```
 
-**Local models (default).** Install [Ollama](https://ollama.com) and pull the model named in `models.yaml`:
+**Claude.** Put `ANTHROPIC_API_KEY` in `.env` and run with `--profile anthropic`. The gate
+runs on this profile.
+
+**Local models.** Install [Ollama](https://ollama.com) and pull the model named in
+`models.yaml`:
 
 ```sh
 ollama pull gpt-oss:20b
 ```
 
-**Claude.** Put `ANTHROPIC_API_KEY` in `.env` and run with `SPIKE_PROFILE=anthropic`.
+## Bug localiser
 
-## Usage
-
-```sh
-uv run spike run --repo ~/code/my-project "Bookings can be linked to more than one event without a migration"
-uv run spike run --repo ~/code/my-project --rfc proposal.md
-uv run spike resume <thread-id>
+```bash
+uv run bugloc run --repo path/to/checkout --issue report.txt --profile anthropic
 ```
 
-The target repo needs at least one commit. At the approval step, press Enter to approve every check, or type something like `approve c1 c3 drop c2`. Add `--approve-all` to `run` or `resume` to skip the question for unattended runs. Runs are saved to `.spike/checkpoints.sqlite`, so an interrupted run can be resumed by its thread id.
+It prints up to three files, most likely first, the function to change and its reasoning.
 
-### Rechecking saved ideas
+The code is in `src/bugloc/`:
 
-```sh
-uv run spike recheck --repo ~/code/my-project --ideas ideas/
-uv run spike recheck --repo ~/code/my-project --ideas ideas/ --force
-```
+- `agent.py`: the prompt, the answer format and the check of the answer against the repo.
+  Names that are not files are dropped, and if the first name is not a file the agent is
+  asked once more.
+- `harness.py`: one read-only agent with a tool-call limit, a structured answer and one retry.
+- `tools.py`: `list_dir`, `read_file` and `grep`, confined to the target repo. Files that may
+  hold secrets (`.env`) are not readable.
+- `config.py`: the model profiles and the tracing switch.
 
-`recheck` re-runs every idea in a folder (one `.md` file per idea) with all checks approved, and reports any verdict that changed since the last recheck. An idea is skipped when its text is unchanged and none of the files its last repo map named have changed between that run's commit and `HEAD`; `--force` runs every idea. The skip rule only looks at committed code and the files the last map listed, so uncommitted edits or new files elsewhere do not trigger a rerun.
+### Configuration: `models.yaml`
 
-History is kept in this project at `.spike/recheck/<repo name>.jsonl`, never in the target repo. The command exits 1 when a verdict changed or an idea failed to reach a verdict, so a cron job or CI step can alert on either.
+Each profile sets the `provider`, `model` and `effort` of the localiser's one model step,
+`locate`. The `profile:` line picks the default, and `--profile` or `BUGLOC_PROFILE`
+overrides it for a single run.
 
-## Configuration: `models.yaml`
-
-**Profiles.** Each node has a `provider`, `model` and `effort`. Two profiles ship, `ollama` and `anthropic`. The `profile:` line picks one, and `SPIKE_PROFILE` overrides it for a single run.
-
-**Features.** Optional steps that make no model calls. Both are off by default until the evals show they help.
-
-| Feature | Adds | What it does |
-|---|---|---|
-| `grounding` | `index_repo`, `ground_claims` | Builds an index of every Python class, function and field, then notes on each claim where the names it uses are defined, or that they appear nowhere |
-| `docs` | `collect_docs` | Collects the README and other `.md`/`.rst` sections that share words with the idea. Collected only for now; later steps will read them |
-
-Turn them on for one run with `SPIKE_FEATURES="grounding,docs"`.
-
-## Tracing with LangSmith
+### Tracing with LangSmith
 
 Tracing is off by default. To turn it on, set these in `.env`:
 
@@ -92,104 +60,21 @@ LANGSMITH_API_KEY=<your key>
 LANGSMITH_PROJECT=spike-research-agent
 ```
 
-Every run then appears in LangSmith as one trace with each step, model call and tool call nested inside it. Runs are tagged so they can be filtered:
+Each eval run then appears in LangSmith as one trace named `bugloc:<case>#<repeat>`, with
+every model call and tool call nested inside it. Runs are tagged `case:<id>`,
+`profile:<name>`, and `ticket:<id>` for a factory gate run or `baseline` otherwise.
 
-- `profile:ollama` or `profile:anthropic`, and `feature:<name>` for each feature that was on
-- CLI runs carry the target repo's folder name as metadata
-- eval runs are named `eval:<case id>` and tagged `eval` and `source:<name>`, with the case, expected call and repeat number as metadata
-
-A trace uploads every prompt, which includes the code the agent reads from the target repo. That applies on the `ollama` profile too, so a local-model run is only fully local while tracing is off. The CLI prints a line at the start of any run that is being traced.
+A trace uploads every prompt, which includes the code the agent reads from the target repo.
+That applies on a local model too, so a local run is only fully local while tracing is off.
+The eval runner prints a line at the start of any run that is being traced.
 
 ## Evals
-
-Scores come from plain code. No model judges a result.
-
-```sh
-uv run python -m evals.verify                       # check every case's label by code search
-uv run python -m evals.run --subset mini --repeat 1  # 6 fixed cases, about 40 minutes locally
-uv run python -m evals.run --subset quick --repeat 1 # 12 fixed cases, about 80 minutes locally
-uv run python -m evals.run --source click           # run one source, 3 repeats per case
-uv run python -m evals.run --profile anthropic --features "grounding,docs"
-uv run python -m evals.run --resume evals/results/<file>.jsonl   # carry on a stopped run
-```
-
-The full set takes about 9 hours per repeat on a local model. `--subset quick` runs one pair from each public source plus four ticketing cases, always the same 12, so short runs can be compared. `--subset mini` is six of those (three go, three no-go) for a fast check that a change has not broken anything; each case is worth 17 points, so it cannot show small differences. Times assume mains power: on a low battery a run takes roughly twice as long. A long run stalls when a laptop sleeps; on macOS prefix the command with `caffeinate -i`.
-
-`evals/cases.yaml` holds 47 cases across five sources:
-
-| Source | Cases | Where the answers come from |
-|---|---|---|
-| `click` | 10 | pallets/click changelog, judged at the version before and after a change |
-| `httpx` | 8 | encode/httpx changelog, same method |
-| `fea-bench` | 8 | Feature pull requests from [FEA-Bench](https://huggingface.co/datasets/microsoft/FEA-Bench) |
-| `nocode-bench` | 8 | Tasks from NoCode-bench, now [Doc2Feat-bench](https://huggingface.co/datasets/Doc2Feat-bench/Doc2Feat-bench_Verified) |
-| `ticketing` | 13 | A private repo's own pull request history. Skipped when that repo is not on the machine |
-
-Most cases are **pairs**: one statement judged at two versions of the same repo, expected go where the feature exists and no-go where it does not. `evals.verify` confirms each label by searching the code at both versions.
-
-Each run reports:
-
-- **call match**: the verdict equals the expected call
-- **stability**: how often repeats of a case agree
-- **anchor recall**: the evidence cites the lines that hold the real reason
-- **citation validity**: cited `path:line` references exist
-- **unclear rate**: share of checks that could not decide
-- **contradictions** and **worker errors**: labels that disagreed with their own conclusion (the conclusion decides), and checks that still crashed after a retry
-
-Each case runs on its own clone under `.spike/eval-repos/`, so source repos are never touched. Scores go to `evals/results/` as JSON lines. Beside each scores file, a `-details.jsonl` file keeps what every run said (repo map, claims, proof and verdict reasons), so a wrong call can be traced to the claim or check that caused it.
-
-## Known limits
-
-- **Local models make mistakes the guards only partly catch.** On `gpt-oss:20b`, claims have named code that does not exist and checks have mislabelled their own proof or returned malformed replies. The verdict is more reliable on Claude.
-- **Local runs are slow.** One run takes 13 to 20 minutes on a laptop, because Ollama handles one request at a time.
-- **The symbol index covers Python only.** Other languages get a text search.
-- **The index is cached per commit.** With uncommitted changes in the target repo, it can describe older code than the checks read.
-- **Doc selection is by shared words.** A section that states a relevant rule in different words is missed.
-
-## Project layout
-
-```
-src/spike_agent/
-  graph.py            the pipeline and its optional steps
-  config.py           profiles, features, model setup
-  agents.py           the shared read-only agent used by map_repo and read_check
-  tools.py            list_dir, read_file and grep, confined to the target repo
-  state.py            Claim, Evidence, Verdict and the run state
-  cli.py              spike run / spike resume / spike recheck
-  recheck.py          re-runs saved ideas and reports changed verdicts
-  nodes/              one file per step
-evals/
-  cases.yaml          cases and pairs
-  cases.py            loads cases and prepares a clone per case
-  run.py, score.py    runner and scoring
-  verify.py           label checker
-  patches/            feature patches for the benchmark cases
-tests/                unit tests, no model calls
-models.yaml           profiles and features
-```
-
-## Tests
-
-```sh
-uv run pytest
-```
-
-## Bug localiser
-
-The product the factory now works on. Give it a bug report and a repo, and it names the file
-and function that most likely need to change. It only reads the repo.
-
-```bash
-uv run bugloc run --repo path/to/checkout --issue report.txt --profile anthropic
-```
-
-The code is `src/bugloc/agent.py`: one read-only agent on the same harness as the spike
-agent's read checks. Its model is the `locate` entry of each profile in `models.yaml`.
 
 Evals are in `bugloc_evals/`. `mine.py` builds cases from merged fix pull requests: the issue
 text is the input, the commit before the fix is the repo state, and the files the fix touched
 are the answer. `run.py` runs the cases and scores them in plain code (`hit1`: the first file
-named is one the fix touched). `verify.py` checks every case without a model.
+named is one the fix touched). `verify.py` checks every case without a model. `repos.py`
+keeps a clone of each case's repo at its commit under `.bugloc/eval-repos/`.
 
 - `cases.json`: the 42 cases the gate runs. They were chosen by screening 153 mined cases
   once each: 18 the agent got wrong and 24 it got right, spread across twelve repos. None
@@ -202,9 +87,6 @@ named is one the fix touched). `verify.py` checks every case without a model.
 uv run python -m bugloc_evals.verify
 uv run python -m bugloc_evals.run --profile anthropic --repeat 3 --workers 3
 ```
-
-The spike agent described above is parked: its code and evals stay in the repo, and the
-factory no longer gates on them.
 
 ## Factory
 
@@ -256,3 +138,36 @@ each ticket are kept in `factory/runs/<ticket>/`.
 
 `factory/runs/T1/` is the record of the first ticket, which went through the line against the
 local model and failed its run by one.
+
+## Known limits
+
+- **Local models make mistakes the checks only partly catch.** On `gpt-oss:20b`, 11 of 30
+  runs errored where Claude had none on the same harness, which is why the gate runs on Claude.
+- **Many remaining misses are judgement calls.** Some bugs have more than one defensible
+  place for the fix, and the answer key records only the one the maintainers chose.
+- **Cases are Python repos only.**
+
+## Project layout
+
+```
+src/bugloc/           the bug localiser: agent, harness, tools, config, cli
+bugloc_evals/         cases, held-back cases, the runner, the case checker and the miner
+factory/
+  backlog.yaml        tickets: open, closed and parked
+  gate.py             fast checks and the gate
+  compare.py          the pass rule and the score table
+  pr.py               builds the pull request description
+  protected.txt       paths a ticket may not touch
+  baseline/           the score to beat
+  runs/               one record per ticket
+.claude/agents/       planner, builder, tester and reviewer
+.claude/skills/factory/  the `/factory <ticket>` stages
+tests/                unit tests, no model calls
+models.yaml           the model for each profile
+```
+
+## Tests
+
+```sh
+uv run pytest
+```

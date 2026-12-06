@@ -1,6 +1,6 @@
 """The bug localiser. One read-only agent reads the repo and names where the fix belongs.
 
-It reuses the spike agent's harness (`run_read_agent`): three read-only tools scoped to the
+It runs on the harness in harness.py (`run_read_agent`): three read-only tools scoped to the
 repo, a tool-call limit, a structured answer and one retry. The names it answers with are
 then checked against the repo in plain code: names that are not files are dropped, and if the
 first name is not a file the agent is asked once more.
@@ -12,8 +12,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from spike_agent.agents import run_read_agent, with_retry
-from spike_agent.tools import resolve
+from .harness import run_read_agent, with_retry
+from .tools import resolve
 
 NODE = "locate"       # its model is set per profile in models.yaml
 MAX_TOOL_CALLS = 10   # each call resends the conversation, so this bounds tokens and time

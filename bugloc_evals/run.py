@@ -32,7 +32,7 @@ def traced(case: dict, rep: int):
     the factory ticket (FACTORY_TICKET, set by factory/gate.py). With tracing off this is
     just `locate`."""
     from bugloc.agent import locate
-    from spike_agent.config import active_profile, tracing_on
+    from bugloc.config import active_profile, tracing_on
 
     if not tracing_on():
         return locate
@@ -68,10 +68,10 @@ def main() -> int:
     p.add_argument("--out", type=Path, help="results file to write (default: a dated file under results/)")
     a = p.parse_args()
     if a.profile:
-        os.environ["SPIKE_PROFILE"] = a.profile
+        os.environ["BUGLOC_PROFILE"] = a.profile
 
-    from evals.cases import checkout
-    from spike_agent.config import active_profile, tracing_notice
+    from .repos import checkout
+    from bugloc.config import active_profile, tracing_notice
 
     if notice := tracing_notice():
         print(notice, flush=True)

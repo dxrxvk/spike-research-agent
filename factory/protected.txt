@@ -6,12 +6,3 @@ factory/
 .claude/agents/
 .claude/skills/factory/
 models.yaml
-# The parked spike agent's verdict rule and evals
-src/spike_agent/nodes/verdict.py
-evals/cases.yaml
-evals/cases.py
-evals/score.py
-evals/verify.py
-evals/run.py
-evals/tokens.py
-evals/patches/

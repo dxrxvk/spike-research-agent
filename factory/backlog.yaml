@@ -74,6 +74,3 @@ parked:
       Went through the whole line on 3 Dec and failed its ticket run by one: errored runs on the
       local model fell from 11 to 7 and needed 6. The fault it fixes does not occur on Claude
       (0 errors in 30 runs with the unchanged harness), so it is not needed for the Claude gate.
-  - Spike agent: why go and no-go cases drift to needs-first
-  - Spike agent: rebase worktree-docs-steps and keep or drop each feature on scores
-  - Spike agent: red team step
