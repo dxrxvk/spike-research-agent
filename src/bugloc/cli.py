@@ -17,10 +17,21 @@ def main() -> int:
         os.environ["BUGLOC_PROFILE"] = a.profile
     if not a.repo.is_dir():
         raise SystemExit(f"{a.repo} is not a directory")
+    # No is_file() check, so piped input such as /dev/stdin is still read.
+    if not a.issue.exists():
+        raise SystemExit(f"{a.issue} does not exist")
+    if a.issue.is_dir():
+        raise SystemExit(f"{a.issue} is a directory, not a file")
+    try:
+        issue = a.issue.read_text()
+    except (OSError, UnicodeDecodeError) as e:
+        raise SystemExit(f"{a.issue} cannot be read: {e}")
+    if not issue.strip():
+        raise SystemExit(f"{a.issue} is empty")
 
     from .agent import locate
 
-    found = locate(str(a.repo.resolve()), a.issue.read_text())
+    found = locate(str(a.repo.resolve()), issue)
     if not found.files:
         print("No file named.", file=sys.stderr)
         return 1
