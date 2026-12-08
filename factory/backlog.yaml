@@ -21,8 +21,8 @@ tickets: []
 # Baseline after B3 merged on 5 Dec (42 cases x 3 on Haiku 5.5): 86 of 126 runs right, no
 # errors. The first baseline on this set (82 of 126) is kept as bugloc-anthropic-before-B3.jsonl.
 # B4's gate run scored 84, inside the allowance, so the baseline stayed at 86: it only moves up. Held-back set (16 cases, never used by a ticket): 22 of 48.
-# After B5 (8 Dec) the baseline is its passing gate run: 88 of 126 runs right, no errors. The
-# previous baseline (86) is kept as bugloc-anthropic-before-B5.jsonl.
+# B5's passing gate run (8 Dec) scored 88, but its change cannot reach the evals, so the gain
+# is chance. The user kept the baseline at 86.
 # A candidate becomes a ticket only when the user says so.
 # B6 and B7 were agreed with the user on 7 Dec as plain bug reports, to run after B5.
 candidates:
@@ -64,7 +64,8 @@ closed:
       is cut off when its reasoning quotes code containing a double quote (now candidate B8).
       The user chose the line's one retry on unchanged code. That retry was cut off by a
       network drop at 88 of 126 runs with no verdict and was started again on 8 Dec, when it
-      passed: 88 of 126 runs right, no errors, no case lost. Held-back cases were run on the
+      passed: 88 of 126 runs right, no errors, no case lost. The baseline stays at 86, since
+      this change cannot move the score. Held-back cases were run on the
       ticket's code. A file holding only blank space counts as empty, and piped input still
       works, both by the user's choice at plan approval. The reviewer's four minor findings
       are in the run record.

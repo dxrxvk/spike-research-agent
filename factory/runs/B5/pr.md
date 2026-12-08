@@ -22,6 +22,8 @@ Every bug case with repeats on the `anthropic` profile, compared case by case wi
 Cases that changed:
 - pytest-1139: wrong -> right (1 of 3 to 2 of 3)
 
+**Earlier gate runs, added by hand at the user's request.** The table above is the retry. The first gate run on 7 Dec failed: the score matched the baseline, but `click-3019` went from 3 of 3 to 1 of 3. This ticket changes only `src/bugloc/cli.py`, which the evals never load. The traces show an existing fault: the agent's answer is cut off when its reasoning quotes code containing a double quote (logged as candidate B8). A first retry was cut off by a network drop at 88 of 126 runs with no verdict. All three results files are in `factory/runs/B5/`.
+
 ## Held-back cases (report only)
 
 Cases no ticket has used. Nothing passes or fails on this table.
@@ -68,7 +70,7 @@ No blocking findings.
 ## What merging does
 
 - Adds the code change and its unit tests.
-- Makes this gate run the new baseline in `factory/baseline/`; the previous one is kept beside it.
+- Leaves the baseline at 86 of 126. This run scored 88, but the change cannot reach the evals, so the gain is chance.
 - Adds the run record in `factory/runs/B5/` (plan, review, gate results, status).
 
 Traces of the gate run are in LangSmith under the tag `ticket:B5`.
