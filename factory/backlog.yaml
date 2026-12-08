@@ -16,7 +16,29 @@ gate:
   band: 0.03   # two baseline cases are right on 2 of 3 repeats, so a run or two can move by chance
   price_per_mtok: 0.10   # Haiku 5.5 input price, for the cost line in the score table
 
-tickets: []
+tickets:
+  - id: B8
+    title: The answer is cut off when the reasoning quotes code containing a double quote
+    kind: bug report
+    # click-3019 is right on every baseline repeat, so the gate only shows it stays right.
+    # The planner must say how to show the fault and the fix on that case directly.
+    targets: [click-3019]
+    change: >
+      In src/bugloc/, stop a double quote inside the agent's reasoning from destroying the
+      rest of its answer. The file list and the function must survive whatever the
+      reasoning contains.
+    evidence: >
+      Bug report, found by B5's first gate run on 7 Dec (factory/runs/B5/gate-20261207-164318.jsonl,
+      traces tagged ticket:B5). On click-3019 the bug involves text.rstrip(" "). When the
+      agent quotes that code in its reasoning, the double quote ends the answer early: the
+      reasoning stops at `echo(text.rstrip(` and the file list comes back empty or as
+      fragments of prose. It hit 3 of 3 repeats that day (the second ask rescued one) and
+      once in the 15 earlier runs of that case. The answer format lists reasoning first, so
+      a cut-off reasoning takes the files with it.
+    expect: >
+      A unit test shows the fault and the fix without a model call where that is possible.
+      click-3019 names the right file on every repeat. No case right on every baseline
+      repeat turns wrong.
 
 # Baseline after B3 merged on 5 Dec (42 cases x 3 on Haiku 5.5): 86 of 126 runs right, no
 # errors. The first baseline on this set (82 of 126) is kept as bugloc-anthropic-before-B3.jsonl.
@@ -33,16 +55,6 @@ candidates:
       In src/bugloc/tools.py, grep walks and reads files without the resolve() check that
       read_file uses. A link inside the repo to a file outside it, or to a .env file under
       another name, gets read. Expected: grep skips anything resolve() would refuse.
-  - id: B8
-    title: The answer is cut off when the reasoning quotes code containing a double quote
-    kind: bug report
-    note: >
-      Found by B5's first gate run. On click-3019 the bug involves text.rstrip(" "). When the
-      agent quotes that code in its reasoning, the double quote ends the answer early: the
-      reasoning stops mid-sentence and the file list comes back empty or as fragments of
-      prose. Seen on 3 of 3 repeats on 7 Dec (the second ask rescued one) and once in the
-      15 earlier runs of that case. In src/bugloc/agent.py the answer lists reasoning first,
-      so a cut-off reasoning takes the files with it. Not agreed as a ticket yet.
   - id: B7
     title: Reading past the end of a file returns nothing, with no error
     kind: bug report
