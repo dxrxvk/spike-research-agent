@@ -1,0 +1,58 @@
+{
+ "ticket": "B8",
+ "stages": [
+  {
+   "stage": "fast",
+   "passed": true,
+   "at": "2026-12-08 16:16:24",
+   "protected_hits": [],
+   "log": "factory/runs/B8/logs/fast-161622.log"
+  },
+  {
+   "stage": "review",
+   "passed": true,
+   "at": "2026-12-08 16:18:07",
+   "verdict": "Verdict: APPROVE"
+  },
+  {
+   "stage": "gate",
+   "passed": false,
+   "at": "2026-12-08 16:28:29",
+   "baseline": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6825396825396826,
+    "steady_cases": 39,
+    "cases": 42,
+    "tokens": 3623657,
+    "mean_seconds": 14.983333333333334
+   },
+   "new": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6587301587301587,
+    "steady_cases": 37,
+    "cases": 42,
+    "tokens": 3404327,
+    "mean_seconds": 12.345238095238095
+   },
+   "targets": [
+    "click-3019"
+   ],
+   "changed": [
+    "click-2606: right -> wrong (3 of 3 to 1 of 3)"
+   ],
+   "reasons": [
+    "regression: click-2606 went from right to wrong (3 of 3 to 1 of 3)"
+   ],
+   "results": "factory/runs/B8/gate-20261208-161947.jsonl",
+   "log": "factory/runs/B8/logs/gate-20261208-161947.log"
+  },
+  {
+   "stage": "closed",
+   "passed": false,
+   "at": "2026-12-08 16:40:51",
+   "note": "Closed by the user after the gate failed; no retry, no pull request."
+  }
+ ]
+}
