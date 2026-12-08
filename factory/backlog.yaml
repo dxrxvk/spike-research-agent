@@ -16,26 +16,13 @@ gate:
   band: 0.03   # two baseline cases are right on 2 of 3 repeats, so a run or two can move by chance
   price_per_mtok: 0.10   # Haiku 5.5 input price, for the cost line in the score table
 
-tickets:
-  - id: B5
-    title: bugloc run crashes with a traceback when the issue file is missing
-    kind: bug report
-    targets: []
-    change: >
-      In src/bugloc/cli.py, check the --issue file before reading it. A missing, unreadable
-      or empty issue file should end with a one-line message and a non-zero exit, the way a
-      bad --repo path already does.
-    evidence: >
-      Bug report. Run `bugloc run --repo . --issue nope.txt`. Expected: a short message that
-      the issue file was not found. Actual: a Python traceback ending in FileNotFoundError,
-      because the file is read with no check. The --repo path is checked two lines earlier.
-    expect: >
-      A failing unit test reproduces the crash before the fix and passes after it. No eval
-      case is named as a target; the gate shows nothing else broke.
+tickets: []
 
 # Baseline after B3 merged on 5 Dec (42 cases x 3 on Haiku 5.5): 86 of 126 runs right, no
 # errors. The first baseline on this set (82 of 126) is kept as bugloc-anthropic-before-B3.jsonl.
 # B4's gate run scored 84, inside the allowance, so the baseline stayed at 86: it only moves up. Held-back set (16 cases, never used by a ticket): 22 of 48.
+# After B5 (8 Dec) the baseline is its passing gate run: 88 of 126 runs right, no errors. The
+# previous baseline (86) is kept as bugloc-anthropic-before-B5.jsonl.
 # A candidate becomes a ticket only when the user says so.
 # B6 and B7 were agreed with the user on 7 Dec as plain bug reports, to run after B5.
 candidates:
@@ -46,6 +33,16 @@ candidates:
       In src/bugloc/tools.py, grep walks and reads files without the resolve() check that
       read_file uses. A link inside the repo to a file outside it, or to a .env file under
       another name, gets read. Expected: grep skips anything resolve() would refuse.
+  - id: B8
+    title: The answer is cut off when the reasoning quotes code containing a double quote
+    kind: bug report
+    note: >
+      Found by B5's first gate run. On click-3019 the bug involves text.rstrip(" "). When the
+      agent quotes that code in its reasoning, the double quote ends the answer early: the
+      reasoning stops mid-sentence and the file list comes back empty or as fragments of
+      prose. Seen on 3 of 3 repeats on 7 Dec (the second ask rescued one) and once in the
+      15 earlier runs of that case. In src/bugloc/agent.py the answer lists reasoning first,
+      so a cut-off reasoning takes the files with it. Not agreed as a ticket yet.
   - id: B7
     title: Reading past the end of a file returns nothing, with no error
     kind: bug report
@@ -54,6 +51,23 @@ candidates:
       string. Expected: a message saying how many lines the file has.
 
 closed:
+  - id: B5
+    title: bugloc run crashes with a traceback when the issue file is missing
+    kind: bug report
+    branch: ticket-B5
+    record: factory/runs/B5/
+    outcome: >
+      Went out as a pull request on 8 Dec after two gate runs. The first run (7 Dec) failed:
+      the score matched the baseline at 86 of 126, but click-3019, right on every earlier
+      run, went wrong on 2 of 3 repeats. The ticket's change is in src/bugloc/cli.py, which
+      the evals never load, and the traces show an existing fault instead: the agent's answer
+      is cut off when its reasoning quotes code containing a double quote (now candidate B8).
+      The user chose the line's one retry on unchanged code. That retry was cut off by a
+      network drop at 88 of 126 runs with no verdict and was started again on 8 Dec, when it
+      passed: 88 of 126 runs right, no errors, no case lost. Held-back cases were run on the
+      ticket's code. A file holding only blank space counts as empty, and piped input still
+      works, both by the user's choice at plan approval. The reviewer's four minor findings
+      are in the run record.
   - id: B2
     title: Search past the first plausible file
     branch: ticket-B2

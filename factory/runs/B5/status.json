@@ -1,0 +1,80 @@
+{
+ "ticket": "B5",
+ "stages": [
+  {
+   "stage": "fast",
+   "passed": true,
+   "at": "2026-12-07 16:42:20",
+   "protected_hits": [],
+   "log": "factory/runs/B5/logs/fast-164218.log"
+  },
+  {
+   "stage": "review",
+   "passed": true,
+   "at": "2026-12-07 16:43:12",
+   "verdict": "Verdict: APPROVE"
+  },
+  {
+   "stage": "gate",
+   "passed": false,
+   "at": "2026-12-07 16:53:29",
+   "baseline": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6825396825396826,
+    "steady_cases": 39,
+    "cases": 42,
+    "tokens": 3623657,
+    "mean_seconds": 14.983333333333334
+   },
+   "new": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6825396825396826,
+    "steady_cases": 40,
+    "cases": 42,
+    "tokens": 3910994,
+    "mean_seconds": 12.594444444444445
+   },
+   "targets": [],
+   "changed": [
+    "click-3019: right -> wrong (3 of 3 to 1 of 3)"
+   ],
+   "reasons": [
+    "regression: click-3019 went from right to wrong (3 of 3 to 1 of 3)"
+   ],
+   "results": "factory/runs/B5/gate-20261207-164318.jsonl",
+   "log": "factory/runs/B5/logs/gate-20261207-164318.log"
+  },
+  {
+   "stage": "gate",
+   "passed": true,
+   "at": "2026-12-08 11:39:57",
+   "baseline": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6825396825396826,
+    "steady_cases": 39,
+    "cases": 42,
+    "tokens": 3623657,
+    "mean_seconds": 14.983333333333334
+   },
+   "new": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6984126984126984,
+    "steady_cases": 40,
+    "cases": 42,
+    "tokens": 3634358,
+    "mean_seconds": 10.320634920634921
+   },
+   "targets": [],
+   "changed": [
+    "pytest-1139: wrong -> right (1 of 3 to 2 of 3)"
+   ],
+   "reasons": [],
+   "results": "factory/runs/B5/gate-20261208-113239.jsonl",
+   "log": "factory/runs/B5/logs/gate-20261208-113239.log"
+  }
+ ]
+}
