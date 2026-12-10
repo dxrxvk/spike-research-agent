@@ -84,6 +84,11 @@ def make_tools(repo_path: str) -> list[BaseTool]:
             if not f.match(glob) or f.name.startswith(".env"):
                 continue
             try:
+                # A link met in the walk may lead outside the repo or to a secrets file.
+                resolve(repo, str(f.relative_to(repo)))
+            except PathEscape:
+                continue
+            try:
                 text = f.read_text(errors="strict")
             except (UnicodeDecodeError, OSError):
                 continue
