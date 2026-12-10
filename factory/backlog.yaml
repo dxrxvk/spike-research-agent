@@ -17,25 +17,8 @@ gate:
   price_per_mtok: 0.10   # Haiku 5.5 input price, for the cost line in the score table
 
 tickets:
-  # Opened on 10 Dec at the user's request, as plain bug reports. B6 runs first; B7 is cut
-  # from the base branch after B6 is settled, since both change src/bugloc/tools.py.
-  - id: B6
-    title: Search can read files outside the repo through a symlink
-    kind: bug report
-    targets: []
-    change: >
-      In src/bugloc/tools.py, make grep skip any file that resolve() would refuse: a path
-      that leads outside the repo through a symlink, or a secrets file reached under another
-      name. Skipped files give no error, and ordinary files are searched as before.
-    evidence: >
-      Bug report. In a repo, add a symlink to a file outside the repo, and a symlink named
-      notes.txt that points to a .env file, then call grep with a pattern that matches their
-      contents. Expected: no hits from either. Actual: both are read and their matching lines
-      are returned, because grep walks and reads files without the resolve() check that
-      read_file and list_dir use.
-    expect: >
-      A failing unit test reproduces the leak before the fix and passes after it. No eval
-      case is named as a target; the gate shows nothing else broke.
+  # Opened on 10 Dec at the user's request, as a plain bug report. Cut from the base branch
+  # after B6 is merged, since both change src/bugloc/tools.py.
   - id: B7
     title: Reading past the end of a file returns nothing, with no error
     kind: bug report
@@ -57,9 +40,30 @@ tickets:
 # B5's passing gate run (8 Dec) scored 88, but its change cannot reach the evals, so the gain
 # is chance. The user kept the baseline at 86.
 # A candidate becomes a ticket only when the user says so.
-candidates: []
+candidates:
+  - id: B9
+    title: Other ways the read tools can reach a secrets file or a file outside the repo
+    kind: bug report
+    note: >
+      Found by B6's reviewer on 10 Dec, in resolve() in src/bugloc/tools.py, and not caused
+      by B6. A hard link to a .env file or to a file outside the repo is read by grep and
+      read_file. The .env name check is case-sensitive, so .ENV is readable on a disk that
+      ignores case. A link at the repo root into a skipped folder such as .git is searched.
 
 closed:
+  - id: B6
+    title: Search can read files outside the repo through a symlink
+    kind: bug report
+    branch: ticket-B6
+    record: factory/runs/B6/
+    outcome: >
+      Passed the gate on 10 Dec at the first attempt and went out as a pull request. 85 of
+      126 runs right against 86, inside the allowance, no errors, no solid case lost. One
+      shaky case (seaborn-2502) went from 2 of 3 to 0 of 3, as it did on B4. The eval repos
+      hold 16 symlinks, all pointing inside their own repo, so this change cannot alter what
+      the agent sees there. Two unit tests that failed before the fix carry the proof. The
+      baseline stays at 86. Held-back cases: 26 of 48 against 22. The reviewer approved and
+      listed three further leaks outside the ticket, now candidate B9.
   - id: B8
     title: The answer is cut off when the reasoning quotes code containing a double quote
     kind: bug report
