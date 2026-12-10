@@ -6,13 +6,13 @@ The bug is real and reproduced on the unchanged code (Python 3.13.14), using a t
 - Not leaking today: a symlinked directory pointing outside the repo (Python 3.13's `rglob` does not descend into directory links, and `requires-python` is `>=3.13`), a broken link (skipped), and `path` itself being a bad link (already refused at line 77).
 
 ## Change
-`/Users/dhruvkumar/Documents/spike-research-agent/src/bugloc/tools.py` only, inside the `for f in files:` loop of `grep` (after the existing glob and name filter at line 84, before the read at line 86):
+`src/bugloc/tools.py` only, inside the `for f in files:` loop of `grep` (after the existing glob and name filter at line 84, before the read at line 86):
 - Call `resolve(repo, str(f.relative_to(repo)))` in a `try`; on `PathEscape`, `continue`. No message, no hit.
 - Keep the existing `f.name.startswith(".env")` filter as is, so `.env.example` stays unsearched as today (`resolve()` alone would allow it).
 - Keep reading `f` and printing `f.relative_to(repo)`, so hit paths are unchanged. Do not touch `_walk`, `resolve`, `read_file` or `list_dir`.
 
 ## Unit tests
-Add to `/Users/dhruvkumar/Documents/spike-research-agent/tests/test_harness.py` (no model calls, `tmp_path` only). Put the "outside" file in a sibling directory of the repo directory, not inside it.
+Add to `tests/test_harness.py` (no model calls, `tmp_path` only). Put the "outside" file in a sibling directory of the repo directory, not inside it.
 1. `test_grep_skips_symlink_to_file_outside_repo`: link `repo/link.txt` to `outside/secret.txt` holding `TOKEN=outside-leak`; `grep TOKEN` must not contain `outside-leak`. Fails today.
 2. `test_grep_skips_symlink_to_secrets_file`: link `repo/notes.txt` to `repo/.env`; `grep SECRET` must not contain `hunter2` and must equal `no matches`. Fails today.
 3. `test_grep_still_searches_ordinary_files_and_in_repo_links`: with both bad links present plus `repo/alias.py` linked to `app/models.py`, `grep arrived` returns exactly `alias.py:2: arrived = None\napp/models.py:2: arrived = None`. Passes before and after; it guards against over-skipping.

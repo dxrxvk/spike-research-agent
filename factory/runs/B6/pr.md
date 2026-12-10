@@ -37,7 +37,7 @@ Cases no ticket has used. Nothing passes or fails on this table.
 
 ## Plan, as approved
 
-`/Users/dhruvkumar/Documents/spike-research-agent/src/bugloc/tools.py` only, inside the `for f in files:` loop of `grep` (after the existing glob and name filter at line 84, before the read at line 86):
+`src/bugloc/tools.py` only, inside the `for f in files:` loop of `grep` (after the existing glob and name filter at line 84, before the read at line 86):
 - Call `resolve(repo, str(f.relative_to(repo)))` in a `try`; on `PathEscape`, `continue`. No message, no hit.
 - Keep the existing `f.name.startswith(".env")` filter as is, so `.env.example` stays unsearched as today (`resolve()` alone would allow it).
 - Keep reading `f` and printing `f.relative_to(repo)`, so hit paths are unchanged. Do not touch `_walk`, `resolve`, `read_file` or `list_dir`.
