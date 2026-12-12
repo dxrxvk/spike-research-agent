@@ -1,0 +1,48 @@
+{
+ "ticket": "B7",
+ "stages": [
+  {
+   "stage": "fast",
+   "passed": true,
+   "at": "2026-12-12 17:16:50",
+   "protected_hits": [],
+   "log": "factory/runs/B7/logs/fast-171648.log"
+  },
+  {
+   "stage": "review",
+   "passed": true,
+   "at": "2026-12-12 17:17:31",
+   "verdict": "APPROVED"
+  },
+  {
+   "stage": "gate",
+   "passed": true,
+   "at": "2026-12-12 17:25:39",
+   "baseline": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6825396825396826,
+    "steady_cases": 39,
+    "cases": 42,
+    "tokens": 3623657,
+    "mean_seconds": 14.983333333333334
+   },
+   "new": {
+    "runs": 126,
+    "errors": 0,
+    "score": 0.6666666666666666,
+    "steady_cases": 38,
+    "cases": 42,
+    "tokens": 3371547,
+    "mean_seconds": 11.53968253968254
+   },
+   "targets": [],
+   "changed": [
+    "seaborn-2502: right -> wrong (2 of 3 to 1 of 3)"
+   ],
+   "reasons": [],
+   "results": "factory/runs/B7/gate-20261212-171731.jsonl",
+   "log": "factory/runs/B7/logs/gate-20261212-171731.log"
+  }
+ ]
+}
