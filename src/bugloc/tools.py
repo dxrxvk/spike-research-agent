@@ -65,6 +65,9 @@ def make_tools(repo_path: str) -> list[BaseTool]:
         except OSError as e:
             return f"error: {e}"
         start = max(start, 1)
+        if start > len(lines) and start > 1:
+            n = len(lines)
+            return f"error: {path} has {n} line{'' if n == 1 else 's'}, so there is no line {start}"
         end = min(end or start + MAX_READ_LINES - 1, start + MAX_READ_LINES - 1, len(lines))
         body = "\n".join(f"{i}: {lines[i - 1]}" for i in range(start, end + 1))
         more = f"\n... {len(lines) - end} more lines" if end < len(lines) else ""

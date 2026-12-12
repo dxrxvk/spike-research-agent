@@ -80,6 +80,45 @@ def test_grep_still_searches_ordinary_files_and_in_repo_links(linked_repo):
     )
 
 
+def test_read_past_end_says_how_many_lines(repo):
+    (repo / "app" / "three.py").write_text("a\nb\nc\n")
+    read_file = make_tools(str(repo))[1]
+    assert read_file.invoke({"path": "app/three.py", "start": 10}) == (
+        "error: app/three.py has 3 lines, so there is no line 10"
+    )
+
+
+def test_read_one_past_end_and_singular_line_count(repo):
+    (repo / "app" / "three.py").write_text("a\nb\nc\n")
+    (repo / "app" / "one.py").write_text("a\n")
+    (repo / "app" / "empty.py").write_text("")
+    read_file = make_tools(str(repo))[1]
+    assert read_file.invoke({"path": "app/three.py", "start": 4}) == (
+        "error: app/three.py has 3 lines, so there is no line 4"
+    )
+    assert read_file.invoke({"path": "app/one.py", "start": 2}) == (
+        "error: app/one.py has 1 line, so there is no line 2"
+    )
+    assert read_file.invoke({"path": "app/empty.py", "start": 10}) == (
+        "error: app/empty.py has 0 lines, so there is no line 10"
+    )
+
+
+def test_reads_inside_the_file_are_unchanged(repo):
+    (repo / "app" / "three.py").write_text("a\nb\nc\n")
+    (repo / "app" / "empty.py").write_text("")
+    read_file = make_tools(str(repo))[1]
+    whole = "1: a\n2: b\n3: c"
+    assert read_file.invoke({"path": "app/three.py"}) == whole
+    assert read_file.invoke({"path": "app/three.py", "start": 3}) == "3: c"
+    assert read_file.invoke({"path": "app/three.py", "start": 2, "end": 2}) == (
+        "2: b\n... 1 more lines"
+    )
+    assert read_file.invoke({"path": "app/three.py", "start": 0}) == whole
+    assert read_file.invoke({"path": "app/three.py", "start": -5}) == whole
+    assert read_file.invoke({"path": "app/empty.py"}) == ""
+
+
 def test_warns_when_ollama_prompt_nears_context(capsys):
     from langchain_core.messages import AIMessage
 
