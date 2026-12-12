@@ -16,7 +16,23 @@ gate:
   band: 0.03   # two baseline cases are right on 2 of 3 repeats, so a run or two can move by chance
   price_per_mtok: 0.10   # Haiku 5.5 input price, for the cost line in the score table
 
-tickets: []
+tickets:
+  # Opened on 10 Dec at the user's request, as a plain bug report. Cut from the base branch
+  # after B6 is merged, since both change src/bugloc/tools.py.
+  - id: B7
+    title: Reading past the end of a file returns nothing, with no error
+    kind: bug report
+    targets: []
+    change: >
+      In src/bugloc/tools.py, make read_file say how many lines the file has when start is
+      beyond the last line. Reads inside the file are unchanged.
+    evidence: >
+      Bug report. Call read_file on a 3-line file with start=10. Expected: a short message
+      that the file has 3 lines. Actual: an empty string, which the agent cannot tell from an
+      empty file.
+    expect: >
+      A failing unit test reproduces the empty reply before the fix and passes after it. No
+      eval case is named as a target; the gate shows nothing else broke.
 
 # Baseline after B3 merged on 5 Dec (42 cases x 3 on Haiku 5.5): 86 of 126 runs right, no
 # errors. The first baseline on this set (82 of 126) is kept as bugloc-anthropic-before-B3.jsonl.
@@ -24,23 +40,30 @@ tickets: []
 # B5's passing gate run (8 Dec) scored 88, but its change cannot reach the evals, so the gain
 # is chance. The user kept the baseline at 86.
 # A candidate becomes a ticket only when the user says so.
-# B6 and B7 were agreed with the user on 7 Dec as plain bug reports, to run after B5.
 candidates:
+  - id: B9
+    title: Other ways the read tools can reach a secrets file or a file outside the repo
+    kind: bug report
+    note: >
+      Found by B6's reviewer on 10 Dec, in resolve() in src/bugloc/tools.py, and not caused
+      by B6. A hard link to a .env file or to a file outside the repo is read by grep and
+      read_file. The .env name check is case-sensitive, so .ENV is readable on a disk that
+      ignores case. A link at the repo root into a skipped folder such as .git is searched.
+
+closed:
   - id: B6
     title: Search can read files outside the repo through a symlink
     kind: bug report
-    note: >
-      In src/bugloc/tools.py, grep walks and reads files without the resolve() check that
-      read_file uses. A link inside the repo to a file outside it, or to a .env file under
-      another name, gets read. Expected: grep skips anything resolve() would refuse.
-  - id: B7
-    title: Reading past the end of a file returns nothing, with no error
-    kind: bug report
-    note: >
-      In src/bugloc/tools.py, read_file with start beyond the last line returns an empty
-      string. Expected: a message saying how many lines the file has.
-
-closed:
+    branch: ticket-B6
+    record: factory/runs/B6/
+    outcome: >
+      Passed the gate on 10 Dec at the first attempt and went out as a pull request. 85 of
+      126 runs right against 86, inside the allowance, no errors, no solid case lost. One
+      shaky case (seaborn-2502) went from 2 of 3 to 0 of 3, as it did on B4. The eval repos
+      hold 16 symlinks, all pointing inside their own repo, so this change cannot alter what
+      the agent sees there. Two unit tests that failed before the fix carry the proof. The
+      baseline stays at 86. Held-back cases: 26 of 48 against 22. The reviewer approved and
+      listed three further leaks outside the ticket, now candidate B9.
   - id: B8
     title: The answer is cut off when the reasoning quotes code containing a double quote
     kind: bug report

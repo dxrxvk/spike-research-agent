@@ -1,4 +1,5 @@
 """The read-only tools, the retry and the model profiles. No model is called."""
+import os
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,56 @@ def test_tools_read_and_grep(repo):
     assert grep.invoke({"pattern": "arrived"}) == "app/models.py:2: arrived = None"
     assert "hunter2" not in grep.invoke({"pattern": "SECRET"})
     assert read_file.invoke({"path": "../x"}).startswith("error")
+
+
+needs_symlink = pytest.mark.skipif(not hasattr(os, "symlink"), reason="os.symlink is unavailable")
+
+
+@pytest.fixture
+def linked_repo(tmp_path: Path):
+    """A repo in its own directory, with a sibling directory that is outside it."""
+    root = tmp_path / "repo"
+    (root / "app").mkdir(parents=True)
+    (root / "app" / "models.py").write_text("class Guest:\n    arrived = None\n")
+    (root / ".env").write_text("SECRET_KEY=hunter2\n")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("TOKEN=outside-leak\n")
+    return root
+
+
+def _link(link: Path, target: Path):
+    try:
+        os.symlink(target, link)
+    except (OSError, NotImplementedError) as e:
+        pytest.skip(f"cannot create a symlink here: {e}")
+
+
+@needs_symlink
+def test_grep_skips_symlink_to_file_outside_repo(linked_repo):
+    _link(linked_repo / "link.txt", linked_repo.parent / "outside" / "secret.txt")
+    grep = make_tools(str(linked_repo))[2]
+    assert "outside-leak" not in grep.invoke({"pattern": "TOKEN"})
+
+
+@needs_symlink
+def test_grep_skips_symlink_to_secrets_file(linked_repo):
+    _link(linked_repo / "notes.txt", linked_repo / ".env")
+    grep = make_tools(str(linked_repo))[2]
+    out = grep.invoke({"pattern": "SECRET"})
+    assert "hunter2" not in out
+    assert out == "no matches"
+
+
+@needs_symlink
+def test_grep_still_searches_ordinary_files_and_in_repo_links(linked_repo):
+    _link(linked_repo / "link.txt", linked_repo.parent / "outside" / "secret.txt")
+    _link(linked_repo / "notes.txt", linked_repo / ".env")
+    _link(linked_repo / "alias.py", linked_repo / "app" / "models.py")
+    grep = make_tools(str(linked_repo))[2]
+    assert grep.invoke({"pattern": "arrived"}) == (
+        "alias.py:2: arrived = None\napp/models.py:2: arrived = None"
+    )
 
 
 def test_warns_when_ollama_prompt_nears_context(capsys):
